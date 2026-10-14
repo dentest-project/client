@@ -41,18 +41,17 @@
   </el-main>
   <CreateOrganizationDialog
     v-model="createOrganizationDialog"
-    @created="onOrganizationCreated"
+    @created="loadOrganizations"
   />
-  <CreateProjectDialog
-    v-model="createProjectDialog"
-    @created="onProjectCreated"
-  />
+  <CreateProjectDialog v-model="createProjectDialog" @created="loadProjects" />
 </template>
 
 <script setup async lang="ts">
-import type { ListMyOrganizationsResult } from '~/api/ketal'
+import type {
+  ListMyOrganizationsResult,
+  ListMyProjectsResult,
+} from '~/api/ketal'
 import { isAuthenticated } from '~/helpers/auth'
-import type { ProjectList } from '~/types'
 
 useHead({
   title: 'Dentest, a BDD solution',
@@ -62,11 +61,11 @@ definePageMeta({
   auth: false,
 })
 
-const { $api, $ketal } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { status, data } = useAuth()
 
 const organizations = ref<ListMyOrganizationsResult>([])
-const projects = ref<ProjectList>([])
+const projects = ref<ListMyProjectsResult>([])
 const createOrganizationDialog = ref(false)
 const createProjectDialog = ref(false)
 
@@ -75,20 +74,13 @@ const loadOrganizations = async () => {
 }
 
 const loadProjects = async () => {
-  projects.value = await $api.getProjects()
-}
-
-const onOrganizationCreated = () => {
-  loadOrganizations()
-}
-
-const onProjectCreated = () => {
-  loadProjects()
+  projects.value = await $ketal.listMyProjects()
 }
 
 if (isAuthenticated(status.value, data.value)) {
-  await loadOrganizations()
-  await loadProjects()
+  const result = await $ketal.listMyOrganizationsAndProjects()
+  organizations.value = result.organizations
+  projects.value = result.projects
 }
 
 const isLoggedIn = computed(() => isAuthenticated(status.value, data.value))

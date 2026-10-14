@@ -7,16 +7,21 @@
         <el-tag :type="visibilityColor">{{ visibilityText }}</el-tag>
       </div>
     </template>
-    <NuxtLink :to="$routes.project(project)" class="el-button">See project</NuxtLink>
+    <NuxtLink :to="$routes.project(project)" class="el-button"
+      >See project</NuxtLink
+    >
   </el-card>
 </template>
 
 <script setup lang="ts">
 import { DataBoard } from '@element-plus/icons-vue'
+import type { ListMyProjectsResult } from '~/api/ketal'
 import { type Project, ProjectVisibility } from '~/types'
 
 const props = defineProps<{
-  project: Project
+  project: Pick<Project, 'title' | 'slug' | 'organization' | 'rootPath'> & {
+    visibility: ListMyProjectsResult[number]['visibility']
+  }
 }>()
 
 const visibilityColor = computed(() => {
@@ -24,10 +29,14 @@ const visibilityColor = computed(() => {
     return 'success'
   }
 
-  return props.project.visibility === ProjectVisibility.Internal ? 'warning' : 'info'
+  return props.project.visibility === ProjectVisibility.Internal
+    ? 'warning'
+    : 'info'
 })
 
-const visibilityText = computed(() => props.project.visibility.toLocaleUpperCase())
+const visibilityText = computed(() =>
+  props.project.visibility.toLocaleUpperCase(),
+)
 </script>
 
 <style scoped>

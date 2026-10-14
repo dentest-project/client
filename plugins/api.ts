@@ -135,7 +135,6 @@ export default defineNuxtPlugin(() => {
       },
       getProjectDomainModel: async (projectId: string): Promise<DomainEntityList> => get(`projects/${projectId}/domain-model`),
       getProjectFixtures: async (projectId: string): Promise<DomainFixtureList> => get(`projects/${projectId}/fixtures`),
-      getProjects: async (): Promise<ProjectList> => get(`projects`),
       getProjectUsers: async (projectSlug: string, organizationSlug?: string): Promise<ProjectUserList> => {
         return organizationSlug ? get(`organizations/${organizationSlug}/projects/${projectSlug}/users`) : get(`projects/${projectSlug}/users`);
       },

@@ -1,5 +1,10 @@
 export type JsonRpcId = string | number | null
 
+export interface JsonRpcMethodCall {
+  method: string
+  params?: object
+}
+
 export interface JsonRpcRequest<TParams> {
   jsonrpc: '2.0'
   id: string

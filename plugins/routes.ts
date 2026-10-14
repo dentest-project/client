@@ -17,7 +17,7 @@ export default defineNuxtPlugin(() => ({
           ? `/organization/${path.rootProject.organization.slug}/project/${path.rootProject.slug}/path/${path.slug}/${path.id}`
           : `/project/${path.rootProject?.slug}/path/${path.slug}/${path.id}`
       },
-      project: (project: Project): string => {
+      project: (project: Pick<Project, 'slug' | 'organization' | 'rootPath'>): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/path/${project.rootPath.slug}/${project.rootPath.id}`
           : `/project/${project.slug}/path/${project.rootPath.slug}/${project.rootPath.id}`
