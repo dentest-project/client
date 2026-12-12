@@ -81,9 +81,9 @@
 import { CloseBold } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import { v4 as uuidv4 } from 'uuid'
+import { toStepPartInput, toStepTableColumns } from '~/helpers/stepInputs'
 import {
   ContentStrategy,
-  type Project,
   StepParamType,
   type StepPart,
   StepPartType,
@@ -102,9 +102,9 @@ interface InputSelection {
 
 const props = defineProps<{
   modelValue: boolean,
-  project: Project
+  project: { id: string }
 }>()
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['update:modelValue', 'created'])
 
@@ -254,19 +254,14 @@ const onStepParamTemplateRequest = () => {
 const onSubmit = async () => {
   try {
     isSubmitEnabled.value = false
-    await $api.createStep(
-      {
-        id: uuidv4(),
-        type: adverb.value,
-        project: {
-          id: props.project.id,
-        },
-        extraParamType: type.value,
-        parts: parts.value.map((part, i) => ({ ...part, priority: i })),
-        tags: tags.value,
-        extraParamTemplate: stepParamTemplate.value
-      }
-    )
+    await $ketal.createStep({
+      projectId: props.project.id,
+      type: adverb.value,
+      extraParamType: type.value,
+      parts: parts.value.map((part) => toStepPartInput(part, false)),
+      tagIds: tags.value.map((tag) => tag.id),
+      extraParamTemplate: toStepTableColumns(stepParamTemplate.value),
+    })
 
     ElNotification({
       title: 'Step created',
@@ -297,6 +292,8 @@ const onSubmit = async () => {
       message: 'An error occurred while creating the scenario step',
       type: 'error',
     })
+  } finally {
+    isSubmitEnabled.value = true
   }
 }
 

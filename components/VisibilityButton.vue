@@ -8,7 +8,7 @@
 import { ProjectVisibility } from '~/types'
 
 const props = defineProps<{
-  visibility: ProjectVisibility
+  visibility: `${ProjectVisibility}`
 }>()
 
 const visibilityColor = computed(() => {

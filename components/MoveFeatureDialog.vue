@@ -3,7 +3,7 @@
     <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" :title="`Move feature '${feature.title}'`">
       <FolderTree
         v-if="tree.length > 0"
-        :default="path"
+        :default="folder"
         :tree="tree"
         @update:model-value="onDestinationSelected"
       />
@@ -14,20 +14,22 @@
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
 import buildTree from '../helpers/buildTree'
-import type { Path, PathFeature } from '~/types'
+import type { FeatureSummaryOutput, FolderTreeOutput, KetalProject, PathListItemOutput } from '~/api/ketal'
+import type { TreeElement } from '~/types/component-types'
 
 const props = defineProps<{
   modelValue: boolean,
-  feature: PathFeature,
-  path: Path
+  feature: FeatureSummaryOutput,
+  folder: PathListItemOutput,
+  project: KetalProject
 }>()
-const { $api } = useNuxtApp()
+const { $api, $ketal } = useNuxtApp()
 
 const emit = defineEmits(['moved', 'update:modelValue'])
 
-const rootPath = ref<Path | null>(null)
+const rootFolder = ref<FolderTreeOutput | null>(null)
 
-const onDestinationSelected = async (newParent: Path) => {
+const onDestinationSelected = async (newParent: TreeElement) => {
   try {
     await $api.updateFeaturePath({
       id: props.feature.id,
@@ -54,20 +56,20 @@ const onDialogStatusChanged = (e: boolean) => {
 }
 
 const tree = computed(() => {
-  const treeRootPath = rootPath.value
+  const treeRootFolder = rootFolder.value
 
-  if (!treeRootPath) {
+  if (!treeRootFolder) {
     return []
   }
 
-  const root = buildTree(treeRootPath, false)
+  const root = buildTree(treeRootFolder, false)
 
   return [ root ]
 })
 
 watch(props, async (v) => {
-  if (v && !rootPath.value) {
-    rootPath.value = await $api.getPathRoot(props.path.id)
+  if (v && !rootFolder.value) {
+    rootFolder.value = (await $ketal.showProjectFolders({ projectId: props.project.id })).rootFolder
   }
 })
 </script>

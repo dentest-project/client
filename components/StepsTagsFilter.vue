@@ -9,14 +9,14 @@
 </template>
 
 <script setup lang="ts">
-import type { Project, Tag } from '~/types'
+import type { Tag } from '~/types'
 
 const props = defineProps<{
   modelValue: Tag[],
-  project: Project
+  project: { id: string }
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const tags = ref<Tag[]>([])
 
@@ -39,5 +39,5 @@ const onTagClicked = (tag: Tag) => {
   }
 }
 
-tags.value = await $api.getTags(props.project.id)
+tags.value = await $ketal.listProjectTags({ projectId: props.project.id })
 </script>

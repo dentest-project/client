@@ -1,5 +1,5 @@
 <template>
-  <UserSearch :search-within-organization="searchUsersWithinOrganization" @selected="onUserAdd" />
+  <UserSearch :search-within-organization-id="searchUsersWithinOrganizationId" @selected="onUserAdd" />
   <table class="el-table el-table--striped">
     <tbody>
     <UsersTableRow
@@ -16,12 +16,13 @@
 </template>
 
 <script setup lang="ts">
-import { type BaseUser, Context, type OrganizationUser, type OrganizationUserList, type ProjectUser, type ProjectUserList } from '~/types'
+import type { OrganizationMemberOutput, ProjectMemberOutput, UserListItemOutput } from '~/api/ketal'
+import { Context } from '~/types'
 
 const props = defineProps<{
-  users: OrganizationUserList | ProjectUserList,
+  users: OrganizationMemberOutput[] | ProjectMemberOutput[],
   context: Context,
-  searchUsersWithinOrganization: boolean
+  searchUsersWithinOrganizationId?: string | null
 }>()
 
 const emit = defineEmits(['added', 'updated', 'removed'])
@@ -30,17 +31,17 @@ const sortedUsers = computed(() => [...props.users].sort((left, right) =>
   left.user.username.localeCompare(right.user.username, undefined, { sensitivity: 'base' }),
 ))
 
-const onUserAdd = (user?: BaseUser) => {
+const onUserAdd = (user?: UserListItemOutput) => {
   if (user) {
     emit('added', user)
   }
 }
 
-const onUserUpdated = (user: ProjectUser | OrganizationUser) => {
+const onUserUpdated = (user: OrganizationMemberOutput | ProjectMemberOutput) => {
   emit('updated', user)
 }
 
-const onUserRemoved = (user: ProjectUser | OrganizationUser) => {
+const onUserRemoved = (user: OrganizationMemberOutput | ProjectMemberOutput) => {
   emit('removed', user)
 }
 </script>

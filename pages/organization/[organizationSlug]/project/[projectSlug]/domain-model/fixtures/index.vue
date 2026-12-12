@@ -43,36 +43,35 @@
 </template>
 
 <script setup async lang="ts">
+import type { KetalProject } from '~/api/ketal'
 import {
   type BreadcrumbItems,
   type DomainEntityList,
-  type DomainFixtureList,
-  OrganizationPermission,
-  type Project,
-  ProjectPermission
+  type DomainFixtureList
 } from '~/types'
 
 definePageMeta({
   auth: false
 })
 
-const { $api, $routes } = useNuxtApp()
+const { $ketal, $routes } = useNuxtApp()
 const { params } = useRoute()
 
-const project = ref<Project>(await $api.getProject(params.projectSlug, params.organizationSlug))
-const domainModel = ref<DomainEntityList>(await $api.getProjectDomainModel(project.value.id))
-const projectFixtures = ref<DomainFixtureList>(await $api.getProjectFixtures(project.value.id))
+const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
+  projectSlug: params.projectSlug as string,
+  organizationSlug: (params.organizationSlug as string | undefined) ?? null,
+}))
+const domainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
+const projectFixtures = ref<DomainFixtureList>((await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList)
 
 useHead({
   title: `Fixtures - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
 })
 
-const canWrite = computed(() => project.value.permissions.some(
-  permission => [ProjectPermission.Admin, ProjectPermission.Write].includes(permission)
-) || (
-  !!project.value.organization &&
-  project.value.organization.permissions.some(permission =>
-    [OrganizationPermission.Admin, OrganizationPermission.ProjectWrite].includes(permission)
+const canWrite = computed(() => !project.value.archived && (
+  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
+    !!project.value.organization &&
+    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
   )
 ))
 

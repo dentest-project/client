@@ -46,7 +46,11 @@
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
 import {
-  type Project,
+  RewriteStepErrorCode,
+  isKetalJsonRpcError,
+} from '~/api/ketal'
+import { toStepPartInput, toStepTableColumns } from '~/helpers/stepInputs'
+import {
   type Step,
   type StepPart,
   ContentStrategy,
@@ -56,11 +60,11 @@ import {
 
 const props = defineProps<{
   modelValue: boolean,
-  project: Project,
+  project: { id: string },
   step: Step
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['update:modelValue', 'updated', 'deleted'])
 
@@ -91,11 +95,11 @@ const onSubmit = async () => {
   try {
     isSubmitEnabled.value = false
 
-    await $api.updateStep({
-      id: props.step.id,
-      parts: parts.value.map((part, i) => ({ ...part, priority: i })),
-      tags: [...tags.value],
-      extraParamTemplate: extraParamTemplate.value
+    await $ketal.rewriteStep({
+      stepId: props.step.id,
+      parts: parts.value.map((part) => toStepPartInput(part, true)),
+      tagIds: tags.value.map((tag) => tag.id),
+      extraParamTemplate: toStepTableColumns(extraParamTemplate.value),
     })
 
     ElNotification({
@@ -108,17 +112,27 @@ const onSubmit = async () => {
     isSubmitEnabled.value = true
     emit('update:modelValue', false)
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while updating the scenario step',
-      type: 'error',
-    })
+    if (isKetalJsonRpcError(error) && error.code === RewriteStepErrorCode.StepPartUsedInScenarios) {
+      ElNotification({
+        title: 'Parameter in use',
+        message: 'A removed parameter is still used in scenarios',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message: 'An error occurred while updating the scenario step',
+        type: 'error',
+      })
+    }
+  } finally {
+    isSubmitEnabled.value = true
   }
 }
 
 const onDelete = async () => {
   try {
-    await $api.deleteStep(props.step.id as number)
+    await $ketal.deleteStep({ stepId: props.step.id })
 
     ElNotification({
       title: 'Step deleted',

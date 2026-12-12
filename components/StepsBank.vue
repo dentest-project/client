@@ -56,14 +56,14 @@
 
 <script setup async lang="ts">
 import { useStepStore } from '~/store/step'
-import { type Project, type Step, StepType, type Tag } from '~/types'
+import { type Step, StepType, type Tag } from '~/types'
 import { Tools, Lightning, Checked, Filter } from '@element-plus/icons-vue'
 
 const props = defineProps<{
-  project: Project
+  project: { id: string }
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { moveStep, stopMovingStep } = useStepStore()
 const emit = defineEmits(['stepUpdated'])
 
@@ -76,7 +76,7 @@ const filterQuery = ref('')
 const filterTags = ref<Tag[]>([])
 
 const loadSteps = async () => {
-  steps.value = await $api.getProjectSteps(props.project.id)
+  steps.value = (await $ketal.listProjectSteps({ projectId: props.project.id })) as Step[]
 }
 
 const onStepChanged = async () => {

@@ -8,10 +8,16 @@ import {
   type DomainEntityDraft,
   type DomainEntitySummary,
   type DomainProperty,
-  type DomainPropertyConstraint,
-  type CreateDomainEntityRequest,
-  type UpdateDomainEntityRequest
+  type DomainPropertyConstraint
 } from '~/types'
+import { isKetalJsonRpcError } from '~/api/ketal'
+import { isExactDate, isValidDateTime, parseIsoDateTime } from '~/helpers/dateTime'
+import type {
+  CreateDomainEntityParams,
+  DomainAssociationInput,
+  DomainPropertyInput,
+  RemodelDomainEntityParams
+} from '~/api/ketal'
 
 type DomainConstraintValueInput = 'date' | 'datetime' | 'decimal' | 'format' | 'integer' | 'text' | 'time'
 
@@ -334,39 +340,60 @@ const createDomainEntityDraft = (domainEntity: DomainEntity, projectId: string):
   }
 })
 
-const toCreateDomainEntityRequest = (domainEntity: DomainEntityDraft): CreateDomainEntityRequest => ({
-  name: domainEntity.name,
-  description: domainEntity.description,
-  project: {
-    id: domainEntity.project.id
-  },
-  properties: domainEntity.properties.map(property => ({
-    ...property
-  })),
-  associations: domainEntity.associations.map((association) => {
-    if (!association.targetEntity?.id) {
-      throw new Error(`Association "${association.sourceName || 'Unnamed association'}" is missing a target entity.`)
-    }
-
-    const { sourceEntity: _sourceEntity, targetEntity, ...requestAssociation } = association
-
-    return {
-      ...requestAssociation,
-      targetEntity: {
-        id: targetEntity.id
-      }
-    }
-  })
+const toDomainPropertyInput = (property: DomainProperty): DomainPropertyInput => ({
+  id: property.id ?? null,
+  name: property.name,
+  description: property.description,
+  position: property.position,
+  type: property.type,
+  nullable: property.nullable,
+  constraints: property.constraints.map(constraint => ({
+    id: constraint.id ?? null,
+    kind: constraint.kind,
+    stringValue: constraint.stringValue ?? null,
+    integerValue: constraint.integerValue ?? null,
+    decimalValue: constraint.decimalValue ?? null,
+    format: constraint.format ?? null
+  }))
 })
 
-const toUpdateDomainEntityRequest = (domainEntity: DomainEntityDraft): UpdateDomainEntityRequest => {
+const toDomainAssociationInput = (association: DomainAssociation): DomainAssociationInput => {
+  if (!association.targetEntity?.id) {
+    throw new Error(`Association "${association.sourceName || 'Unnamed association'}" is missing a target entity.`)
+  }
+
+  return {
+    id: association.id ?? null,
+    sourceName: association.sourceName,
+    sourceCardinality: association.sourceCardinality,
+    sourcePosition: association.sourcePosition,
+    targetEntityId: association.targetEntity.id,
+    targetName: association.targetName,
+    targetCardinality: association.targetCardinality,
+    targetPosition: association.targetPosition,
+    description: association.description ?? null
+  }
+}
+
+const toCreateDomainEntityRequest = (domainEntity: DomainEntityDraft): CreateDomainEntityParams => ({
+  projectId: domainEntity.project.id,
+  name: domainEntity.name,
+  description: domainEntity.description,
+  properties: domainEntity.properties.map(toDomainPropertyInput),
+  associations: domainEntity.associations.map(toDomainAssociationInput)
+})
+
+const toUpdateDomainEntityRequest = (domainEntity: DomainEntityDraft): RemodelDomainEntityParams => {
   if (!domainEntity.id) {
     throw new Error('Cannot update an entity without an id.')
   }
 
   return {
-    ...toCreateDomainEntityRequest(domainEntity),
-    id: domainEntity.id
+    domainEntityId: domainEntity.id,
+    name: domainEntity.name,
+    description: domainEntity.description,
+    properties: domainEntity.properties.map(toDomainPropertyInput),
+    associations: domainEntity.associations.map(toDomainAssociationInput)
   }
 }
 
@@ -456,7 +483,7 @@ const validateDomainProperty = (property: DomainProperty, propertyLabel: string,
         }
         break
       case 'datetime':
-        if (!constraint.stringValue || Number.isNaN(Date.parse(constraint.stringValue))) {
+        if (!isValidDateTime(constraint.stringValue ?? '')) {
           errors.push(`${propertyLabel} has an invalid datetime boundary.`)
         }
         break
@@ -549,7 +576,8 @@ const validateMinMaxConsistency = (
       isValid = (minConstraint.stringValue ?? '') <= (maxConstraint.stringValue ?? '')
       break
     case DomainPropertyType.Datetime:
-      isValid = Date.parse(minConstraint.stringValue ?? '') <= Date.parse(maxConstraint.stringValue ?? '')
+      isValid = (parseIsoDateTime(minConstraint.stringValue)?.getTime() ?? Number.NaN) <=
+        (parseIsoDateTime(maxConstraint.stringValue)?.getTime() ?? Number.NaN)
       break
     default:
       isValid = true
@@ -560,23 +588,39 @@ const validateMinMaxConsistency = (
   }
 }
 
-const formatApiErrorMessage = (error: any, fallback: string): string => {
-  const violations = error?.response?.data?.violations
-
-  if (Array.isArray(violations) && violations.length > 0) {
-    return violations
-      .map((violation) => violation.message ?? violation.title ?? violation.propertyPath)
-      .filter(Boolean)
-      .join(' ')
+const formatViolations = (violations: unknown): string | null => {
+  if (!Array.isArray(violations) || violations.length === 0) {
+    return null
   }
 
-  return error?.response?.data?.detail ?? error?.message ?? fallback
+  return violations
+    .map((violation) => violation?.message ?? violation?.propertyPath)
+    .filter(Boolean)
+    .join(' ')
 }
 
-const isExactDate = (value: string): boolean => {
-  const date = new Date(value)
+const formatApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (!isKetalJsonRpcError(error)) {
+    return fallback
+  }
 
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  const data = error.data as { fixture?: string, violations?: unknown } | undefined
+
+  switch (error.message) {
+    case 'InvalidDomainEntity':
+    case 'InvalidDomainFixture':
+      return formatViolations(data?.violations) ?? fallback
+    case 'IncompatibleDomainSchema':
+      return `Fixture "${data?.fixture ?? ''}" is incompatible with the updated schema: ${formatViolations(data?.violations) ?? ''}`.trim()
+    case 'DomainEntityAlreadyExists':
+      return 'An entity with this name already exists in the project.'
+    case 'DomainFixtureAlreadyExists':
+      return 'A fixture with this name already exists for this entity.'
+    case 'DomainFixtureUsedByAnotherFixture':
+      return 'The fixture is used by another fixture.'
+    default:
+      return fallback
+  }
 }
 
 export {

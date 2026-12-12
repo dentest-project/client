@@ -2,7 +2,7 @@
   <el-main>
     <Breadcrumb :items="breadcrumb" />
     <EditableTitle
-      v-if="isLoggedIn && (canAdministrate || (!isProject && canWrite))"
+      v-if="isLoggedIn && (isProject ? canChangeProject : canWrite)"
       v-model="title"
       label="Title"
       @submit="onTitleSubmitted"
@@ -12,77 +12,88 @@
       <AddFeatureButton v-if="canWrite" @click="createFeatureDialog = true" />
       <AddFolderButton v-if="canWrite" @click="createFolderDialog = true" />
       <GetPullTokenButton v-if="canPull" @click="getPullTokenDialog = true" />
-      <DomainModelLink v-if="path.rootProject" :to="domainModelLink" />
+      <DomainModelLink :to="domainModelLink" />
       <UsersLink v-if="canAdministrate" :to="usersLink" />
-      <VisibilityButton v-if="canAdministrate && path.rootProject" :visibility="path.rootProject.visibility" @click="onVisibilityUpdated" />
+      <VisibilityButton v-if="canChangeProject" :visibility="project.visibility" @click="onVisibilityUpdated" />
       <LeaveButton v-if="isProjectUser" label="Leave project" @left="onProjectLeft" />
       <DeleteButton v-if="canDelete" :label="deleteButtonLabel" @deleted="onDeleted" />
     </ActionsBar>
     <el-row :gutter="20">
-      <el-col v-for="child in path.children" :span="6" :md="6" :sm="12" :xs="24">
-        <FolderCard :path="child" :parent="path" :can-write="canWrite" @moved="reload" />
+      <el-col v-for="child in folder.subFolders" :span="6" :md="6" :sm="12" :xs="24">
+        <FolderCard :folder="child" :parent="folder" :project="project" :can-write="canWrite" @moved="reload" />
       </el-col>
-      <el-col v-for="feature in path.features" :span="6" :md="6" :sm="12" :xs="24">
-        <FeatureCard :feature="feature" :path="path" :can-write="canWrite" @moved="reload" />
+      <el-col v-for="feature in folder.features" :span="6" :md="6" :sm="12" :xs="24">
+        <FeatureCard :feature="feature" :folder="folder" :project="project" :can-write="canWrite" @moved="reload" />
       </el-col>
     </el-row>
-    <Panel v-if="path.children.length === 0 && path.features.length === 0 && canWrite" type="warning">
+    <Panel v-if="folder.subFolders.length === 0 && folder.features.length === 0 && canWrite" type="warning">
       <el-text size="default">
         Currently, there's nothing here. You can either create features, or folders to organize them, by clicking
         on the dedicated buttons above.
       </el-text>
     </Panel>
   </el-main>
-  <CreateFolderDialog v-if="canWrite" v-model="createFolderDialog" :path="path" @created="reload" />
-  <CreateFeatureDialog v-if="canWrite" v-model="createFeatureDialog" :path="path" @created="reload" />
-  <GetPullTokenDialog v-if="canPull" v-model="getPullTokenDialog" :project="path.rootProject" />
+  <CreateFolderDialog v-if="canWrite" v-model="createFolderDialog" :folder="folder" @created="reload" />
+  <CreateFeatureDialog v-if="canWrite" v-model="createFeatureDialog" :folder="folder" @created="reload" />
+  <GetPullTokenDialog v-if="canPull" v-model="getPullTokenDialog" :project="project" />
 </template>
 
 <script setup async lang="ts">
 import { ElNotification } from 'element-plus'
-import { isAuthenticated, loggedInUser } from '~/helpers/auth'
 import {
-  type BreadcrumbItems,
-  OrganizationPermission,
-  type Path,
-  ProjectPermission,
-  ProjectVisibility
-} from '~/types'
+  RenameFolderErrorCode,
+  RenameProjectErrorCode,
+  isKetalJsonRpcError,
+} from '~/api/ketal'
+import type { FolderParentOutput, KetalFolder } from '~/api/ketal'
+import { isAuthenticated } from '~/helpers/auth'
+import type { BreadcrumbItems } from '~/types'
 
 definePageMeta({
   auth: false
 })
 
-const { $api, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 const { params } = useRoute()
 const { status, data } = useAuth()
 
-const path = ref<Path>(await $api.getPath(params.pathId))
-const title = ref(path.value.project ? path.value.project.title : path.value.path)
+const loadFolder = () => $ketal.showFolderWithProject({
+  folderId: params.pathId as string,
+  projectSlug: params.projectSlug as string,
+  organizationSlug: (params.organizationSlug as string | undefined) ?? null,
+})
+
+const folder = ref<KetalFolder>(await loadFolder())
+const project = computed(() => folder.value.rootProject)
+const isProject = computed(() => folder.value.parent === null)
+const folderTitle = () => isProject.value ? project.value.title : folder.value.name
+const title = ref(folderTitle())
 const createFolderDialog = ref(false)
 const createFeatureDialog = ref(false)
 const getPullTokenDialog = ref(false)
 
 useHead({
-  title: (path.value.rootProject?.organization
-    ? `${path.value.path} - ${path.value.rootProject?.title} - ${path.value.rootProject?.organization.name}`
-    : `${path.value.path} - ${path.value.rootProject?.title}`) + ' | Dentest'
+  title: (project.value.organization
+    ? `${folder.value.name} - ${project.value.title} - ${project.value.organization.name}`
+    : `${folder.value.name} - ${project.value.title}`) + ' | Dentest'
 })
 
 const reload = async () => {
-  path.value = await $api.getPath(params.pathId)
-  title.value = path.value.project ? path.value.project.title : path.value.path
+  folder.value = await loadFolder()
+  title.value = folderTitle()
 }
 
 const onTitleSubmitted = async () => {
   if (isProject.value) {
     try {
-      const project = {
-        ...path.value.project,
-        title: title.value
+      if (project.value.title === title.value) {
+        return
       }
 
-      const updatedProject = await $api.updateProject(project)
+      const updatedProject = await $ketal.renameProject({
+        projectId: project.value.id,
+        title: title.value,
+      })
 
       ElNotification({
         title: 'Project title updated',
@@ -94,21 +105,29 @@ const onTitleSubmitted = async () => {
         await $router.push($routes.project(updatedProject))
       }
     } catch (error) {
-      ElNotification({
-        title: 'An error occurred',
-        message: 'An error occurred while updating the project title',
-        type: 'error',
-      })
+      if (isKetalJsonRpcError(error) && error.code === RenameProjectErrorCode.ProjectAlreadyExists) {
+        ElNotification({
+          title: 'Already taken',
+          message: 'The project name already exists',
+          type: 'error',
+        })
+      } else {
+        ElNotification({
+          title: 'An error occurred',
+          message: 'An error occurred while updating the project title',
+          type: 'error',
+        })
+      }
     }
   } else {
     try {
-      if (path.value.path === title.value) {
+      if (folder.value.name === title.value) {
         return
       }
 
-      const updatedPath = await $api.updatePath({
-        id: path.value.id,
-        path: title.value,
+      const updatedFolder = await $ketal.renameFolder({
+        folderId: folder.value.id,
+        name: title.value,
       })
 
       ElNotification({
@@ -117,15 +136,23 @@ const onTitleSubmitted = async () => {
         type: 'success',
       })
 
-      if (updatedPath.slug !== params.pathSlug) {
-        await $router.push($routes.path(updatedPath))
+      if (updatedFolder.slug !== params.pathSlug) {
+        await $router.push($routes.folder(project.value, updatedFolder))
       }
     } catch (error) {
-      ElNotification({
-        title: 'An error occurred',
-        message: 'An error occurred while updating the folder title',
-        type: 'error',
-      })
+      if (isKetalJsonRpcError(error) && error.code === RenameFolderErrorCode.FolderAlreadyExists) {
+        ElNotification({
+          title: 'Already taken',
+          message: 'The folder name already exists',
+          type: 'error',
+        })
+      } else {
+        ElNotification({
+          title: 'An error occurred',
+          message: 'An error occurred while updating the folder title',
+          type: 'error',
+        })
+      }
     }
   }
 
@@ -134,16 +161,10 @@ const onTitleSubmitted = async () => {
 
 const onVisibilityUpdated = async () => {
   try {
-    if (!path.value.rootProject?.id) {
-      return
-    }
-
-    await $api.updateProject(
-      {
-        id: path.value.rootProject.id,
-        visibility: nextVisibility.value,
-      }
-    )
+    await $ketal.changeProjectVisibility({
+      projectId: project.value.id,
+      visibility: nextVisibility.value,
+    })
     await reload()
 
     ElNotification({
@@ -161,12 +182,8 @@ const onVisibilityUpdated = async () => {
 }
 
 const onProjectLeft = async () => {
-  if (!path.value.rootProject) {
-    return
-  }
-
   try {
-    await $api.deleteProjectUser(path.value.rootProject.id, loggedInUser(data.value).id)
+    await $ketal.leaveProject({ projectId: project.value.id })
 
     ElNotification({
       title: 'Project left',
@@ -185,9 +202,9 @@ const onProjectLeft = async () => {
 }
 
 const onDeleted = async () => {
-  if (path.value.project) {
+  if (isProject.value) {
     try {
-      await $api.deleteProject(path.value.project.id)
+      await $ketal.deleteProject({ projectId: project.value.id })
 
       ElNotification({
         title: 'Project deleted',
@@ -205,7 +222,7 @@ const onDeleted = async () => {
     }
   } else {
     try {
-      await $api.deletePath(path.value.id)
+      await $ketal.deleteFolder({ folderId: folder.value.id })
 
       ElNotification({
         title: 'Folder deleted',
@@ -213,7 +230,7 @@ const onDeleted = async () => {
         type: 'success',
       })
 
-      $router.push($routes.project(path.value.rootProject))
+      $router.push($routes.project(project.value))
     } catch (error) {
       ElNotification({
         title: 'An error occurred',
@@ -224,71 +241,63 @@ const onDeleted = async () => {
   }
 }
 
-const canAdministrate = computed(() => path.value.rootProject && path.value.rootProject.permissions.includes(ProjectPermission.Admin))
+const isArchived = computed(() => project.value.archived)
 
-const canWrite = computed(() => !!path.value.rootProject &&
+const canAdministrate = computed(() => project.value.permissions.includes('admin'))
+
+const canChangeProject = computed(() => canAdministrate.value && !isArchived.value)
+
+const canWrite = computed(() => !isArchived.value &&
   (
-    path.value.rootProject.permissions.some(p => ([ProjectPermission.Admin, ProjectPermission.Write] as ProjectPermission[]).includes(p)) ||
+    project.value.permissions.some(p => p === 'admin' || p === 'write') ||
     (
-      !!path.value.rootProject.organization &&
-      path.value.rootProject.organization.permissions.some(p => ([OrganizationPermission.Admin, OrganizationPermission.ProjectWrite] as OrganizationPermission[]).includes(p))
+      !!project.value.organization &&
+      project.value.organization.permissions.some(p => p === 'admin' || p === 'project_write')
     )
   )
 )
 
-const canDelete = computed(() => path.value.project ? canAdministrate.value : canWrite.value)
+const canDelete = computed(() => isProject.value ? canAdministrate.value : canWrite.value)
 
-const canPull = computed(() => path.value.rootProject && path.value.rootProject.permissions.includes(ProjectPermission.Pull))
+const canPull = computed(() => project.value.permissions.includes('pull'))
 
-const isProject = computed(() => !!path.value.project)
+const isProjectUser = computed(() => project.value.member)
 
-const pathSummary = computed(() => path.value.summary?.trim() ?? '')
-
-const isProjectUser = computed(() => path.value.rootProject &&
-  (
-    path.value.rootProject.permissions.some(p => [ProjectPermission.Admin, ProjectPermission.Write, ProjectPermission.Read, ProjectPermission.Pull].includes(p)) ||
-    (
-      path.value.rootProject.organization &&
-      path.value.rootProject.organization.permissions.some(p => ([OrganizationPermission.Admin, OrganizationPermission.ProjectWrite] as OrganizationPermission[]).includes(p))
-    )
-  )
-)
-
-const deleteButtonLabel = computed(() => path.value.project ? 'Delete project' : 'Delete folder')
+const deleteButtonLabel = computed(() => isProject.value ? 'Delete project' : 'Delete folder')
 
 const nextVisibility = computed(() => {
-  if (path.value.rootProject?.visibility === ProjectVisibility.Public) {
-    return path.value.rootProject.organization ? ProjectVisibility.Internal : ProjectVisibility.Private
+  if (project.value.visibility === 'public') {
+    return project.value.organization ? 'internal' : 'private'
   }
 
-  return path.value.rootProject.visibility === ProjectVisibility.Internal ? ProjectVisibility.Private : ProjectVisibility.Public
+  return project.value.visibility === 'internal' ? 'private' : 'public'
 })
 
-const usersLink = computed(() => path.value.rootProject ? $routes.projectUsers(path.value.rootProject) : '')
-const domainModelLink = computed(() => path.value.rootProject ? $routes.projectDomainModel(path.value.rootProject) : '')
+const usersLink = computed(() => $routes.projectUsers(project.value))
+const domainModelLink = computed(() => $routes.projectDomainModel(project.value))
 
 const breadcrumb = computed((): BreadcrumbItems => {
   const items = [] as BreadcrumbItems
-  let currentPath: Path | undefined = path.value
+  let currentFolder: FolderParentOutput | KetalFolder | null = folder.value
 
-  while (currentPath) {
+  while (currentFolder) {
+    const isRootFolder = currentFolder.parent === null
+
     items.push({
-      text: currentPath.project ? currentPath.project.title : currentPath.path,
-      href: currentPath.id,
-      disabled: currentPath.id === path.value.id,
+      text: isRootFolder ? project.value.title : currentFolder.name,
+      href: $routes.folder(project.value, currentFolder),
+      disabled: currentFolder.id === folder.value.id,
     })
 
-    if (currentPath.project && currentPath.project.organization) {
+    if (isRootFolder && project.value.organization) {
       items.push({
-        text: currentPath.project.organization.name,
-        href: $routes.organization(
-          currentPath.project?.organization.slug
-        ),
+        text: project.value.organization.name,
+        href: $routes.organization(project.value.organization.slug),
         disabled: false,
       })
     }
 
-    currentPath = currentPath.parent
+    currentFolder = currentFolder.parent
   }
 
   return items.reverse()

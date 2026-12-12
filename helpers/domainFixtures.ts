@@ -5,20 +5,23 @@ import {
   DomainPropertyConstraintKind,
   DomainPropertyStringFormat,
   DomainPropertyType,
-  type CreateDomainFixtureRequest,
   type DomainAssociation,
   type DomainEntity,
   type DomainFixture,
   type DomainFixtureAssociationValue,
-  type DomainFixtureAssociationValueRequest,
   type DomainFixtureDraft,
   type DomainFixtureList,
   type DomainFixturePropertyValueDraft,
-  type DomainFixturePropertyValueRequest,
   type DomainProperty,
-  type DomainPropertyConstraint,
-  type UpdateDomainFixtureRequest
+  type DomainPropertyConstraint
 } from '~/types'
+import type {
+  AssociationValueInput,
+  CreateFixtureParams,
+  PropertyValueInput,
+  ReviseFixtureParams
+} from '~/api/ketal'
+import { isExactDate, isValidDateTime, parseIsoDateTime } from '~/helpers/dateTime'
 
 type DomainFixtureValueSlot = 'booleanValue' | 'decimalValue' | 'integerValue' | 'stringValue'
 
@@ -131,7 +134,7 @@ const regenerateDomainFixturePropertyValue = (
 const toCreateDomainFixtureRequest = (
   domainFixture: DomainFixtureDraft,
   projectDomainModel: DomainEntity[]
-): CreateDomainFixtureRequest => {
+): CreateFixtureParams => {
   const selectedEntity = getDomainEntityById(projectDomainModel, domainFixture.entity.id)
 
   if (!selectedEntity?.id) {
@@ -139,13 +142,9 @@ const toCreateDomainFixtureRequest = (
   }
 
   return {
+    projectId: domainFixture.project.id,
+    entityId: selectedEntity.id,
     name: domainFixture.name,
-    project: {
-      id: domainFixture.project.id
-    },
-    entity: {
-      id: selectedEntity.id
-    },
     propertyValues: buildDomainFixturePropertyValueRequests(domainFixture, selectedEntity),
     associationValues: buildDomainFixtureAssociationValueRequests(domainFixture, selectedEntity)
   }
@@ -154,20 +153,16 @@ const toCreateDomainFixtureRequest = (
 const toUpdateDomainFixtureRequest = (
   domainFixture: DomainFixtureDraft,
   projectDomainModel: DomainEntity[]
-): UpdateDomainFixtureRequest => {
+): ReviseFixtureParams => {
   if (!domainFixture.id) {
     throw new Error('Cannot update a fixture without an id.')
   }
 
-  const selectedEntity = getDomainEntityById(projectDomainModel, domainFixture.entity.id)
-
-  if (!selectedEntity?.id) {
-    throw new Error('A fixture entity is required.')
-  }
+  const { projectId: _projectId, ...fixture } = toCreateDomainFixtureRequest(domainFixture, projectDomainModel)
 
   return {
-    ...toCreateDomainFixtureRequest(domainFixture, projectDomainModel),
-    id: domainFixture.id
+    ...fixture,
+    fixtureId: domainFixture.id
   }
 }
 
@@ -329,7 +324,7 @@ const getDomainEntityById = (
 const buildDomainFixturePropertyValueRequests = (
   domainFixture: DomainFixtureDraft,
   entity: DomainEntity
-): DomainFixturePropertyValueRequest[] => {
+): PropertyValueInput[] => {
   const propertyValuesById = new Map(
     domainFixture.propertyValues
       .filter((propertyValue): propertyValue is DomainFixturePropertyValueDraft => !!propertyValue.property?.id)
@@ -346,19 +341,17 @@ const buildDomainFixturePropertyValueRequests = (
 
       return {
         id: propertyValue.id ?? null,
-        property: {
-          id: property.id as string
-        },
+        propertyId: property.id as string,
         ...extractTypedRequestValue(propertyValue, property.type)
       }
     })
-    .filter((propertyValue): propertyValue is DomainFixturePropertyValueRequest => propertyValue !== null)
+    .filter((propertyValue): propertyValue is PropertyValueInput => propertyValue !== null)
 }
 
 const buildDomainFixtureAssociationValueRequests = (
   domainFixture: DomainFixtureDraft,
   entity: DomainEntity
-): DomainFixtureAssociationValueRequest[] => {
+): AssociationValueInput[] => {
   const allowedAssociationIds = new Set(entity.associations.map(association => association.id).filter(Boolean))
 
   return domainFixture.associationValues
@@ -369,12 +362,8 @@ const buildDomainFixtureAssociationValueRequests = (
     )
     .map(associationValue => ({
       id: associationValue.id ?? null,
-      association: {
-        id: associationValue.association.id
-      },
-      targetFixture: {
-        id: associationValue.targetFixture.id
-      }
+      associationId: associationValue.association.id as string,
+      targetFixtureId: associationValue.targetFixture.id as string
     }))
 }
 
@@ -449,7 +438,7 @@ const applyTypedDraftValue = (
 const extractTypedRequestValue = (
   propertyValue: DomainFixturePropertyValueDraft,
   propertyType: DomainPropertyType
-): Pick<DomainFixturePropertyValueRequest, DomainFixtureValueSlot> => {
+): Pick<PropertyValueInput, DomainFixtureValueSlot> => {
   switch (getValueSlot(propertyType)) {
     case 'booleanValue':
       return {
@@ -1125,15 +1114,7 @@ const parseDateBoundary = (value?: string): Date | null => {
   return new Date(`${value}T12:00:00Z`)
 }
 
-const parseDateTimeBoundary = (value?: string): Date | null => {
-  if (!value) {
-    return null
-  }
-
-  const parsed = new Date(value)
-
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
+const parseDateTimeBoundary = (value?: string): Date | null => parseIsoDateTime(value)
 
 const normalizeDraftStringValue = (
   propertyType: DomainPropertyType,
@@ -1233,18 +1214,6 @@ const isValidDecimalScale = (value: string, scale?: number): boolean => {
 
   return (value.split('.')[1] ?? '').length <= scale
 }
-
-const isExactDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false
-  }
-
-  const date = new Date(`${value}T00:00:00Z`)
-
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-}
-
-const isValidDateTime = (value: string): boolean => !Number.isNaN(Date.parse(value))
 
 const isValidTime = (value: string): boolean => {
   const match = value.match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/)

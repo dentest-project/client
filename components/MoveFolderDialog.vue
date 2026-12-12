@@ -1,6 +1,6 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" :title="`Move folder '${path.path}'`">
+    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" :title="`Move folder '${folder.name}'`">
       <FolderTree
         v-if="tree.length > 0"
         :default="parent"
@@ -14,24 +14,27 @@
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
 import buildTree from '../helpers/buildTree'
-import type { Path } from '~/types'
+import { MoveFolderErrorCode, isKetalJsonRpcError } from '~/api/ketal'
+import type { FolderTreeOutput, KetalProject, PathListItemOutput } from '~/api/ketal'
+import type { TreeElement } from '~/types/component-types'
 
 const props = defineProps<{
   modelValue: boolean,
-  path: Path,
-  parent: Path
+  folder: PathListItemOutput,
+  parent: PathListItemOutput,
+  project: KetalProject
 }>()
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['moved', 'update:modelValue'])
 
-const rootPath = ref<Path | null>(null)
+const rootFolder = ref<FolderTreeOutput | null>(null)
 
-const onDestinationSelected = async (newParent: Path) => {
+const onDestinationSelected = async (newParent: TreeElement) => {
   try {
-    await $api.updatePathParent({
-      id: props.path.id,
-      newParentId: newParent.id
+    await $ketal.moveFolder({
+      folderId: props.folder.id,
+      parentFolderId: newParent.id
     })
 
     emit('moved')
@@ -40,12 +43,20 @@ const onDestinationSelected = async (newParent: Path) => {
       message: 'The folder has been successfully moved',
       type: 'success',
     })
-  } catch {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while moving the folder',
-      type: 'success',
-    })
+  } catch (error) {
+    if (isKetalJsonRpcError(error) && error.code === MoveFolderErrorCode.FolderAlreadyExists) {
+      ElNotification({
+        title: 'Already taken',
+        message: 'The destination already contains a folder with this name',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message: 'An error occurred while moving the folder',
+        type: 'error',
+      })
+    }
   }
 }
 
@@ -54,20 +65,20 @@ const onDialogStatusChanged = (e: boolean) => {
 }
 
 const tree = computed(() => {
-  const treeRootPath = rootPath.value
+  const treeRootFolder = rootFolder.value
 
-  if (!treeRootPath) {
+  if (!treeRootFolder) {
     return []
   }
 
-  const root = buildTree(treeRootPath, false, props.path.id)
+  const root = buildTree(treeRootFolder, false, props.folder.id)
 
   return [ root ]
 })
 
 watch(props, async (v) => {
-  if (v && !rootPath.value) {
-    rootPath.value = await $api.getPathRoot(props.path.id)
+  if (v && !rootFolder.value) {
+    rootFolder.value = (await $ketal.showProjectFolders({ projectId: props.project.id })).rootFolder
   }
 })
 </script>

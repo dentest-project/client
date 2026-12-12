@@ -19,11 +19,12 @@
 </template>
 
 <script setup lang="ts">
-import { Context, OrganizationPermission, type OrganizationUser, ProjectPermission, type ProjectUser } from '~/types'
+import type { OrganizationMemberOutput, ProjectMemberOutput } from '~/api/ketal'
+import { Context, OrganizationPermission, ProjectPermission } from '~/types'
 
 const props = defineProps<{
   context: Context,
-  user: OrganizationUser | ProjectUser,
+  user: OrganizationMemberOutput | ProjectMemberOutput,
   rowIndex: number
 }>()
 

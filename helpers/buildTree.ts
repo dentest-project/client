@@ -1,12 +1,12 @@
-import type { Path } from '~/types';
+import type { FolderTreeOutput } from '~/api/ketal';
 import type { TreeElement } from '~/types/component-types';
 
-const buildTree = (path: Path, disabled: boolean, disabledId?: string): TreeElement => {
+const buildTree = (folder: FolderTreeOutput, disabled: boolean, disabledId?: string): TreeElement => {
   return {
-    id: path.id,
-    label: path.path,
-    children: path.children.map(child => buildTree(child, disabled || path.id === disabledId, disabledId)),
-    disabled: disabled || path.id === disabledId
+    id: folder.id,
+    label: folder.name,
+    children: folder.subFolders.map(child => buildTree(child, disabled || folder.id === disabledId, disabledId)),
+    disabled: disabled || folder.id === disabledId
   };
 }
 

@@ -5,6 +5,7 @@
         <el-icon><DataBoard /></el-icon>
         <span class="title">{{ project.title }}</span>
         <el-tag :type="visibilityColor">{{ visibilityText }}</el-tag>
+        <el-tag v-if="project.archived" type="info">ARCHIVED</el-tag>
       </div>
     </template>
     <NuxtLink :to="$routes.project(project)" class="el-button"
@@ -15,13 +16,11 @@
 
 <script setup lang="ts">
 import { DataBoard } from '@element-plus/icons-vue'
-import type { ListMyProjectsResult } from '~/api/ketal'
-import { type Project, ProjectVisibility } from '~/types'
+import type { ProjectListItemOutput } from '~/api/ketal'
+import { ProjectVisibility } from '~/types'
 
 const props = defineProps<{
-  project: Pick<Project, 'title' | 'slug' | 'organization' | 'rootPath'> & {
-    visibility: ListMyProjectsResult[number]['visibility']
-  }
+  project: ProjectListItemOutput
 }>()
 
 const visibilityColor = computed(() => {

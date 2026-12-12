@@ -20,14 +20,14 @@
 
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
-import type { Organization, OrganizationIssueTrackerConfigurationDetailed } from '~/types'
+import type { OrganizationIssueTrackerOutput } from '~/api/ketal'
 
 const props = defineProps<{
-  issueTrackerConfiguration: OrganizationIssueTrackerConfigurationDetailed
-  organization: Organization
+  issueTrackerConfiguration: OrganizationIssueTrackerOutput
+  organization: { id: string }
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const apiUrl = ref(props.issueTrackerConfiguration.apiUrl)
 const userIdentifier = ref(props.issueTrackerConfiguration.userIdentifier)
@@ -41,7 +41,10 @@ const onDelete = async () => {
     try {
       loading.value = true
 
-      await $api.deleteOrganizationIssueTrackerConfiguration(props.issueTrackerConfiguration.id)
+      await $ketal.removeOrganizationIssueTracker({
+        organizationId: props.organization.id,
+        issueTracker: props.issueTrackerConfiguration.issueTracker,
+      })
 
       ElNotification({
         title: 'Configuration deleted',
@@ -68,14 +71,12 @@ const onSave = async () => {
   try {
     loading.value = true
 
-    await $api.saveOrganizationIssueTrackerConfiguration({
-      ...props.issueTrackerConfiguration,
+    await $ketal.configureOrganizationIssueTracker({
+      organizationId: props.organization.id,
+      issueTracker: props.issueTrackerConfiguration.issueTracker,
       apiUrl: apiUrl.value,
       accessToken: accessToken.value,
       userIdentifier: userIdentifier.value,
-      organization: {
-        id: props.organization.id as string
-      }
     })
 
     emit('saved')

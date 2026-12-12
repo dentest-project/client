@@ -13,7 +13,7 @@ import {
 } from '~/api/ketal'
 import type { UpdateMyPersonalInformationParams } from '~/api/ketal'
 
-const { $api, $ketal } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { getSession, signOut } = useAuth()
 
 useHead({
@@ -22,7 +22,7 @@ useHead({
 
 const onDelete = async () => {
   try {
-    await $api.deleteMe()
+    await $ketal.closeMyAccount()
 
     ElNotification({
       title: 'Account deleted',

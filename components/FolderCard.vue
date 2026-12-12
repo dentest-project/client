@@ -3,22 +3,23 @@
     <template #header>
       <div class="card-header">
         <el-icon><Folder /></el-icon>
-        <span class="title">{{ path.path }}</span>
+        <span class="title">{{ folder.name }}</span>
       </div>
     </template>
-    <NuxtLink :to="$routes.path(path)" class="el-button el-button--info">Open folder</NuxtLink>
+    <NuxtLink :to="$routes.folder(project, folder)" class="el-button el-button--info">Open folder</NuxtLink>
     <MoveButton v-if="canWrite" @click="moveDialog = true" />
   </el-card>
-  <MoveFolderDialog v-if="canWrite" v-model="moveDialog" :path="path" :parent="parent" @moved="$emit('moved')" />
+  <MoveFolderDialog v-if="canWrite" v-model="moveDialog" :folder="folder" :parent="parent" :project="project" @moved="$emit('moved')" />
 </template>
 
 <script setup lang="ts">
 import { Folder } from '@element-plus/icons-vue'
-import type { Path } from '~/types'
+import type { KetalProject, PathListItemOutput } from '~/api/ketal'
 
-const props = defineProps<{
-  path: Path,
-  parent: Path,
+defineProps<{
+  folder: PathListItemOutput,
+  parent: PathListItemOutput,
+  project: KetalProject,
   canWrite: boolean
 }>()
 

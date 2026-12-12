@@ -25,14 +25,14 @@
 </template>
 
 <script setup lang="ts">
-import type { Project, Tag } from '~/types'
+import type { Tag } from '~/types'
 
 const props = defineProps<{
   modelValue: Tag[],
-  project: Project
+  project: { id: string }
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const createTagDialog = ref(false)
 const newTagName = ref('')
@@ -55,7 +55,7 @@ const onTagCreated = async (tag: Tag) => {
   createTagDialog.value = false
   newTagName.value = ''
 
-  allTags.value = await $api.getTags(props.project.id)
+  allTags.value = await $ketal.listProjectTags({ projectId: props.project.id })
 
   const newValue = await new Promise((resolve) => {
     resolve([...props.modelValue, tag])
@@ -65,7 +65,7 @@ const onTagCreated = async (tag: Tag) => {
 }
 
 onMounted(async () => {
-  allTags.value = await $api.getTags(props.project.id)
+  allTags.value = await $ketal.listProjectTags({ projectId: props.project.id })
 })
 
 const selectValue = computed(() => props.modelValue.map((tag) => tag.id))

@@ -15,12 +15,11 @@
 </template>
 
 <script setup lang="ts">
-import type { Path } from '~/types'
 import type { TreeElement } from '~/types/component-types'
 
 const props = defineProps<{
   tree: TreeElement[],
-  default: Path
+  default: { id: string }
 }>()
 
 const active = ref<string[]>([])
@@ -31,7 +30,7 @@ onMounted(() => {
   active.value = [props.default.id]
 })
 
-const onChange = (value: Path) => {
+const onChange = (value: TreeElement) => {
   if (value.id === props.default.id) {
     return
   }

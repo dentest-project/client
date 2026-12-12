@@ -7,12 +7,11 @@
 
 <script setup lang="ts">
 import { List } from '@element-plus/icons-vue'
-import type { Organization } from '~/types'
 
 const { $routes } = useNuxtApp()
 
 const props = defineProps<{
-  organization: Organization
+  organization: { slug: string }
 }>()
 
 const to = computed(() => $routes.organizationIssueTrackers(props.organization))

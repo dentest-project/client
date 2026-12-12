@@ -19,18 +19,19 @@
 
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
-import { type CreateProject, type Organization, ProjectVisibility } from '~/types'
+import { CreateProjectErrorCode, isKetalJsonRpcError } from '~/api/ketal'
+import { ProjectVisibility } from '~/types'
 
 const props = withDefaults(
   defineProps<{
     modelValue?: boolean
-    organization?: Organization
+    organization?: { id: string }
   }>(),
   {
     modelValue: false,
   },
 )
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['created', 'update:modelValue'])
 
@@ -42,20 +43,12 @@ const onSubmit = async () => {
     return
   }
 
-  const newProject = {
-    title: projectName.value,
-    visibility: projectVisibility.value,
-    rootPath: {
-      path: '/'
-    }
-  } as CreateProject
-
-  if (props.organization && props.organization.id) {
-    newProject.organization = { id: props.organization.id }
-  }
-
   try {
-    await $api.createProject(newProject)
+    await $ketal.createProject({
+      title: projectName.value,
+      visibility: projectVisibility.value,
+      organizationId: props.organization?.id ?? null,
+    })
 
     ElNotification({
       title: 'Project created',
@@ -69,7 +62,7 @@ const onSubmit = async () => {
     projectName.value = ''
     projectVisibility.value = ProjectVisibility.Public
   } catch (error) {
-    if (error.statusCode === 409) {
+    if (isKetalJsonRpcError(error) && error.code === CreateProjectErrorCode.ProjectAlreadyExists) {
       ElNotification({
         title: 'Already taken',
         message: 'The project name already exists',

@@ -19,6 +19,7 @@
 </template>
 
 <script setup async lang="ts">
+import type { KetalProject } from '~/api/ketal'
 import { ElNotification } from 'element-plus'
 import {
   createDomainFixtureDraft,
@@ -27,12 +28,10 @@ import {
 import { formatApiErrorMessage } from '~/helpers/domainModel'
 import {
   type BreadcrumbItems,
+  type DomainFixture,
   type DomainEntityList,
   type DomainFixtureDraft,
-  type DomainFixtureList,
-  OrganizationPermission,
-  type Project,
-  ProjectPermission
+  type DomainFixtureList
 } from '~/types'
 
 definePageMeta({
@@ -40,12 +39,15 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { $api, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 
-const project = ref<Project>(await $api.getProject(route.params.projectSlug, route.params.organizationSlug))
-const projectDomainModel = ref<DomainEntityList>(await $api.getProjectDomainModel(project.value.id))
-const projectFixtures = ref<DomainFixtureList>(await $api.getProjectFixtures(project.value.id))
-const fixture = await $api.getDomainFixtureById(route.params.fixtureId as string)
+const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
+  projectSlug: route.params.projectSlug as string,
+  organizationSlug: (route.params.organizationSlug as string | undefined) ?? null,
+}))
+const projectDomainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
+const projectFixtures = ref<DomainFixtureList>((await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList)
+const fixture = (await $ketal.showFixture({ fixtureId: route.params.fixtureId as string })) as DomainFixture
 const domainFixture = ref<DomainFixtureDraft>(
   createDomainFixtureDraft(fixture, project.value.id, projectDomainModel.value, projectFixtures.value)
 )
@@ -54,23 +56,20 @@ useHead({
   title: `${domainFixture.value.name} - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
 })
 
-const canWrite = computed(() => project.value.permissions.some(
-  permission => [ProjectPermission.Admin, ProjectPermission.Write].includes(permission)
-) || (
-  !!project.value.organization &&
-  project.value.organization.permissions.some(permission =>
-    [OrganizationPermission.Admin, OrganizationPermission.ProjectWrite].includes(permission)
+const canWrite = computed(() => !project.value.archived && (
+  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
+    !!project.value.organization &&
+    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
   )
 ))
 
 const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
   try {
-    const updatedFixture = await $api.updateDomainFixture(
-      project.value.id,
+    const updatedFixture = (await $ketal.reviseFixture(
       toUpdateDomainFixtureRequest(submittedFixture, projectDomainModel.value)
-    )
+    )) as DomainFixture
 
-    projectFixtures.value = await $api.getProjectFixtures(project.value.id)
+    projectFixtures.value = (await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList
     domainFixture.value = createDomainFixtureDraft(updatedFixture, project.value.id, projectDomainModel.value, projectFixtures.value)
 
     ElNotification({
@@ -89,7 +88,7 @@ const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
 
 const onDeleted = async () => {
   try {
-    await $api.deleteDomainFixture(route.params.fixtureId as string)
+    await $ketal.deleteFixture({ fixtureId: route.params.fixtureId as string })
 
     ElNotification({
       title: 'Fixture deleted',

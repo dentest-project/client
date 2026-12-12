@@ -21,17 +21,18 @@
 </template>
 
 <script setup async lang="ts">
+import type { OrganizationIssueTrackerOutput } from '~/api/ketal'
 import { IssueTracker } from '~/types'
-import type { BreadcrumbItems, OrganizationIssueTrackerConfigurationDetailed } from '~/types'
+import type { BreadcrumbItems } from '~/types'
 
-const { $api, $routes } = useNuxtApp()
+const { $ketal, $routes } = useNuxtApp()
 const { params } = useRoute()
 
-const organization = ref(await $api.getOrganization(params.organizationSlug))
-const configurations = ref<OrganizationIssueTrackerConfigurationDetailed[]>([])
+const organization = ref(await $ketal.showOrganization({ organizationSlug: params.organizationSlug as string }))
+const configurations = ref<OrganizationIssueTrackerOutput[]>([])
 
 const load = async () => {
-  configurations.value = await $api.getOrganizationIssueTrackerConfigurations(params.organizationSlug)
+  configurations.value = await $ketal.listOrganizationIssueTrackers({ organizationId: organization.value.id })
 }
 
 const addNewConfiguration = (issueTracker: IssueTracker) => {
@@ -40,9 +41,6 @@ const addNewConfiguration = (issueTracker: IssueTracker) => {
     userIdentifier: '',
     accessToken: '',
     apiUrl: '',
-    organization: {
-      id: organization.value.id
-    },
     id: ''
   })
 }

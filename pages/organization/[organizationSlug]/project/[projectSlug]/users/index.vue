@@ -5,7 +5,7 @@
     <UsersTable
       :context="Context.Project"
       :users="users"
-      :search-users-within-organization="searchUsersWithinOrganization"
+      :search-users-within-organization-id="project.organization?.id ?? null"
       @added="onUserAdded"
       @updated="onUserUpdated"
       @removed="onUserRemoved"
@@ -16,23 +16,33 @@
 <script setup async lang="ts">
 import { ElNotification } from 'element-plus'
 import {
-  type BaseUser,
+  AddUserToProjectErrorCode,
+  ChangeProjectMemberPermissionsErrorCode,
+  RemoveUserFromProjectErrorCode,
+  isKetalJsonRpcError,
+} from '~/api/ketal'
+import type { ProjectMemberOutput, UserListItemOutput } from '~/api/ketal'
+import {
   type BreadcrumbItems,
   Context,
-  type ProjectUser
 } from '~/types'
 
-const { $api, $routes } = useNuxtApp()
+const { $ketal, $routes } = useNuxtApp()
 const { params } = useRoute()
 
-const project = ref(await $api.getProject(params.projectSlug, params.organizationSlug))
-const users = ref(await $api.getProjectUsers(params.projectSlug))
+const project = ref(await $ketal.showProject({
+  projectSlug: params.projectSlug as string,
+  organizationSlug: (params.organizationSlug as string | undefined) ?? null,
+}))
+const loadUsers = () => $ketal.listProjectMembers({ projectId: project.value.id })
+const users = ref(await loadUsers())
 
-
-
-const onUserAdded = async (user: BaseUser) => {
+const onUserAdded = async (user: UserListItemOutput) => {
   try {
-    await $api.createProjectUser(project.value, user)
+    await $ketal.addUserToProject({
+      projectId: project.value.id,
+      userId: user.id,
+    })
     ElNotification({
       title: 'User added',
       message: 'The user has been successfully added to the project',
@@ -40,7 +50,7 @@ const onUserAdded = async (user: BaseUser) => {
     })
     await reload()
   } catch (error) {
-    if (error.statusCode === 409) {
+    if (isKetalJsonRpcError(error) && error.code === AddUserToProjectErrorCode.UserAlreadyPartOfProject) {
       ElNotification({
         title: 'User already in',
         message: 'The user is already part of the project',
@@ -56,9 +66,12 @@ const onUserAdded = async (user: BaseUser) => {
   }
 }
 
-const onUserRemoved = async (user: ProjectUser) => {
+const onUserRemoved = async (user: ProjectMemberOutput) => {
   try {
-    await $api.deleteProjectUser(project.value.id, user.user.id)
+    await $ketal.removeUserFromProject({
+      projectId: project.value.id,
+      userId: user.user.id,
+    })
     ElNotification({
       title: 'User removed',
       message: 'The user has been successfully removed from the project',
@@ -66,37 +79,56 @@ const onUserRemoved = async (user: ProjectUser) => {
     })
     await reload()
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while removing the user from the project',
-      type: 'error',
-    })
+    if (isKetalJsonRpcError(error) && error.code === RemoveUserFromProjectErrorCode.ProjectNeedsAnAdministrator) {
+      ElNotification({
+        title: 'Last administrator',
+        message: 'The last administrator of the project cannot be removed',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message: 'An error occurred while removing the user from the project',
+        type: 'error',
+      })
+    }
   }
 }
 
-const onUserUpdated = async (user: ProjectUser) => {
+const onUserUpdated = async (user: ProjectMemberOutput) => {
   try {
-    await $api.updateProjectUser(project.value.id, user.user.id, user.permissions)
+    await $ketal.changeProjectMemberPermissions({
+      projectId: project.value.id,
+      userId: user.user.id,
+      permissions: user.permissions,
+    })
     ElNotification({
       title: 'User updated',
       message: 'The project user has been successfully updated',
       type: 'success',
     })
     await reload()
-  } catch (e) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while updating the project user',
-      type: 'error',
-    })
+  } catch (error) {
+    if (isKetalJsonRpcError(error) && error.code === ChangeProjectMemberPermissionsErrorCode.ProjectNeedsAnAdministrator) {
+      ElNotification({
+        title: 'Last administrator',
+        message: 'The last administrator of the project must stay administrator',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message: 'An error occurred while updating the project user',
+        type: 'error',
+      })
+    }
+    await reload()
   }
 }
 
 const reload = async () => {
-  users.value = await $api.getProjectUsers(params.projectSlug, params.organizationSlug)
+  users.value = await loadUsers()
 }
-
-const searchUsersWithinOrganization = computed(() => !!params.organizationSlug)
 
 const breadcrumb = computed((): BreadcrumbItems => (
   project.value.organization

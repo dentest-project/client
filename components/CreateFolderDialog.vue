@@ -11,13 +11,14 @@
 
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
-import type { Path } from '~/types'
+import { CreateFolderErrorCode, isKetalJsonRpcError } from '~/api/ketal'
+import type { PathListItemOutput } from '~/api/ketal'
 
 const props = defineProps<{
   modelValue: boolean,
-  path: Path
+  folder: PathListItemOutput
 }>()
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['created', 'update:modelValue'])
 
@@ -29,11 +30,9 @@ const onSubmit = async () => {
   }
 
   try {
-    await $api.createPath({
-      parent: {
-        id: props.path.id,
-      },
-      path: name.value,
+    await $ketal.createFolder({
+      parentFolderId: props.folder.id,
+      name: name.value,
     })
 
     ElNotification({
@@ -47,7 +46,7 @@ const onSubmit = async () => {
 
     name.value = ''
   } catch (error) {
-    if (error.statusCode === 409) {
+    if (isKetalJsonRpcError(error) && error.code === CreateFolderErrorCode.FolderAlreadyExists) {
       ElNotification({
         title: 'Already taken',
         message: 'The folder name already exists',

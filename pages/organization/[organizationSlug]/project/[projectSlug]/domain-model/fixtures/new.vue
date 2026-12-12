@@ -15,6 +15,7 @@
 </template>
 
 <script setup async lang="ts">
+import type { KetalProject } from '~/api/ketal'
 import { ElNotification } from 'element-plus'
 import {
   createEmptyDomainFixtureDraft,
@@ -23,12 +24,10 @@ import {
 import { formatApiErrorMessage } from '~/helpers/domainModel'
 import {
   type BreadcrumbItems,
+  type DomainFixture,
   type DomainEntityList,
   type DomainFixtureDraft,
-  type DomainFixtureList,
-  OrganizationPermission,
-  type Project,
-  ProjectPermission
+  type DomainFixtureList
 } from '~/types'
 
 definePageMeta({
@@ -36,12 +35,15 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { $api, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 const entityId = Array.isArray(route.query.entityId) ? route.query.entityId[0] : route.query.entityId
 
-const project = ref<Project>(await $api.getProject(route.params.projectSlug, route.params.organizationSlug))
-const projectDomainModel = ref<DomainEntityList>(await $api.getProjectDomainModel(project.value.id))
-const projectFixtures = ref<DomainFixtureList>(await $api.getProjectFixtures(project.value.id))
+const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
+  projectSlug: route.params.projectSlug as string,
+  organizationSlug: (route.params.organizationSlug as string | undefined) ?? null,
+}))
+const projectDomainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
+const projectFixtures = ref<DomainFixtureList>((await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList)
 const domainFixture = ref<DomainFixtureDraft>(
   createEmptyDomainFixtureDraft(project.value.id, projectDomainModel.value, projectFixtures.value, entityId?.toString())
 )
@@ -50,21 +52,18 @@ useHead({
   title: `New fixture - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
 })
 
-const canWrite = computed(() => project.value.permissions.some(
-  permission => [ProjectPermission.Admin, ProjectPermission.Write].includes(permission)
-) || (
-  !!project.value.organization &&
-  project.value.organization.permissions.some(permission =>
-    [OrganizationPermission.Admin, OrganizationPermission.ProjectWrite].includes(permission)
+const canWrite = computed(() => !project.value.archived && (
+  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
+    !!project.value.organization &&
+    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
   )
 ))
 
 const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
   try {
-    const createdFixture = await $api.createDomainFixture(
-      project.value.id,
+    const createdFixture = (await $ketal.createFixture(
       toCreateDomainFixtureRequest(submittedFixture, projectDomainModel.value)
-    )
+    )) as DomainFixture
 
     ElNotification({
       title: 'Fixture created',

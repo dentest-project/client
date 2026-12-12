@@ -1,5 +1,24 @@
 import { defineNuxtPlugin } from 'nuxt/app'
-import type { Feature, Organization, Path, Project } from '~/types'
+import type { Feature, Path } from '~/types'
+
+interface FolderRoute {
+  id: string
+  slug: string
+}
+
+interface ProjectRoute {
+  slug: string
+  organization?: { slug?: string } | null
+}
+
+interface ProjectRootRoute extends ProjectRoute {
+  rootFolder: FolderRoute | null
+}
+
+const projectBase = (project: ProjectRoute): string =>
+  project.organization
+    ? `/organization/${project.organization.slug}/project/${project.slug}`
+    : `/project/${project.slug}`
 
 export default defineNuxtPlugin(() => ({
   provide: {
@@ -12,51 +31,55 @@ export default defineNuxtPlugin(() => ({
           : `/project/${feature.rootProject?.slug}/path/${path.slug}/${path.id}/feature/${feature.slug}`
       },
       organization: (slug: string): string => `/organization/${slug}`,
+      folderFeature: (project: ProjectRoute, folder: FolderRoute, feature: { slug: string }): string =>
+        `${projectBase(project)}/path/${folder.slug}/${folder.id}/feature/${feature.slug}`,
+      folder: (project: ProjectRoute, folder: FolderRoute): string =>
+        `${projectBase(project)}/path/${folder.slug}/${folder.id}`,
       path: (path: Path): string => {
         return path.rootProject?.organization
           ? `/organization/${path.rootProject.organization.slug}/project/${path.rootProject.slug}/path/${path.slug}/${path.id}`
           : `/project/${path.rootProject?.slug}/path/${path.slug}/${path.id}`
       },
-      project: (project: Pick<Project, 'slug' | 'organization' | 'rootPath'>): string => {
-        return project.organization
-          ? `/organization/${project.organization.slug}/project/${project.slug}/path/${project.rootPath.slug}/${project.rootPath.id}`
-          : `/project/${project.slug}/path/${project.rootPath.slug}/${project.rootPath.id}`
+      project: (project: ProjectRootRoute): string => {
+        return project.rootFolder
+          ? `${projectBase(project)}/path/${project.rootFolder.slug}/${project.rootFolder.id}`
+          : projectBase(project)
       },
-      projectDomainEntity: (project: Project, entityId: string): string => {
+      projectDomainEntity: (project: ProjectRoute, entityId: string): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/entities/${entityId}`
           : `/project/${project.slug}/domain-model/entities/${entityId}`
       },
-      projectDomainEntityCreate: (project: Project): string => {
+      projectDomainEntityCreate: (project: ProjectRoute): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/entities/new`
           : `/project/${project.slug}/domain-model/entities/new`
       },
-      projectFixture: (project: Project, fixtureId: string): string => {
+      projectFixture: (project: ProjectRoute, fixtureId: string): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/fixtures/${fixtureId}`
           : `/project/${project.slug}/domain-model/fixtures/${fixtureId}`
       },
-      projectFixtureCreate: (project: Project, entityId?: string): string => {
+      projectFixtureCreate: (project: ProjectRoute, entityId?: string): string => {
         const basePath = project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/fixture/new`
           : `/project/${project.slug}/domain-model/fixture/new`
 
         return entityId ? `${basePath}?entityId=${entityId}` : basePath
       },
-      projectFixtures: (project: Project): string => {
+      projectFixtures: (project: ProjectRoute): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/fixtures`
           : `/project/${project.slug}/domain-model/fixtures`
       },
-      projectDomainModel: (project: Project): string => {
+      projectDomainModel: (project: ProjectRoute): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model`
           : `/project/${project.slug}/domain-model`
       },
       organizationUsers: (organizationSlug: string) => `/organization/${organizationSlug}/users`,
-      organizationIssueTrackers: (organization: Organization) => `/organization/${organization.slug}/issue-trackers`,
-      projectUsers: function (project: Project): string {
+      organizationIssueTrackers: (organization: { slug: string }) => `/organization/${organization.slug}/issue-trackers`,
+      projectUsers: function (project: ProjectRoute): string {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/users`
           : `/project/${project.slug}/users`

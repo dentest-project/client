@@ -33,15 +33,13 @@
 
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
-import { loggedInUser } from '~/helpers/auth'
 import type { Feature } from '~/types'
 
 const props = defineProps<{
   modelValue: boolean,
   feature: Feature
 }>()
-const { $api } = useNuxtApp()
-const { data } = useAuth()
+const { $api, $ketal } = useNuxtApp()
 
 const emit = defineEmits(['update:modelValue'])
 
@@ -49,7 +47,7 @@ const featureContents = ref('')
 const featurePath = ref('')
 
 const loadFeatureContents = async () => {
-  const pullToken = (await $api.getProjectUserToken(props.feature.rootProject?.id, loggedInUser(data.value).id)).token
+  const pullToken = (await $ketal.revealMyPullToken({ projectId: props.feature.rootProject?.id as string })).token
   const featuresContents = await $api.pullFeatures(pullToken)
 
   const foundFeature = featuresContents.find((r) => r.id === props.feature.id)

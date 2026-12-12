@@ -10,13 +10,12 @@
 </template>
 
 <script setup lang="ts">
-import type { BaseUser } from '~/types'
+import type { UserListItemOutput } from '~/api/ketal'
 
-const { $api } = useNuxtApp()
-const { params } = useRoute()
+const { $ketal } = useNuxtApp()
 
 const props = defineProps<{
-  searchWithinOrganization: boolean
+  searchWithinOrganizationId?: string | null
 }>()
 
 const emit = defineEmits(['selected'])
@@ -29,12 +28,17 @@ const querySearchAsync = async (queryString: string, cb: (arg: any) => void) => 
     return
   }
 
-  const items = await $api.searchUsers(queryString, props.searchWithinOrganization ? params.organizationSlug : null)
+  const items = props.searchWithinOrganizationId
+    ? await $ketal.searchOrganizationMembers({
+        organizationId: props.searchWithinOrganizationId,
+        search: queryString,
+      })
+    : await $ketal.searchUsers({ search: queryString })
 
   cb(items)
 }
 
-const handleSelect = (item: BaseUser) => {
+const handleSelect = (item: UserListItemOutput) => {
   emit('selected', item)
 }
 </script>

@@ -493,7 +493,7 @@ type Session = User
 
 interface CreateStep {
   id: string
-  project: StepProject,
+  project?: StepProject,
   type: StepType,
   extraParamType: StepParamType,
   parts: Array<StepPart>,
@@ -503,7 +503,7 @@ interface CreateStep {
 
 interface Step {
   id: string,
-  project: StepProject,
+  project?: StepProject,
   type: StepType,
   extraParamType: StepParamType,
   parts: Array<StepPart>,

@@ -13,14 +13,13 @@
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
 import { blackOrWhite } from '~/helpers/blackOrWhite'
-import type { Project } from '~/types'
 
 const props = defineProps<{
   modelValue: boolean,
   initialTagName: string,
-  project: Project
+  project: { id: string }
 }>()
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const color = ref('#AA00AA')
 const name = ref(props.initialTagName)
@@ -29,13 +28,11 @@ const emit = defineEmits(['update:modelValue', 'created'])
 
 const onSubmit = async () => {
   try {
-    const createdTag = await $api.createTag(
-      props.project.id,
-      {
-        name: name.value,
-        color: color.value,
-      }
-    )
+    const createdTag = await $ketal.createTag({
+      projectId: props.project.id,
+      name: name.value,
+      color: color.value,
+    })
 
     emit('created', createdTag)
     reset()

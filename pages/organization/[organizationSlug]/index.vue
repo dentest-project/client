@@ -1,6 +1,6 @@
 <template>
   <el-main>
-    <h1 v-if="!isLoggedIn || !canAdministrateOrganization">{{ organizationName }}</h1>
+    <h1 v-if="!isLoggedIn || !canChangeOrganization">{{ organizationName }}</h1>
     <EditableTitle v-else v-model="organizationName" label="Organization name" @submit="onNameSubmitted" />
     <ActionsBar>
       <AddProjectButton v-if="canCreateProject" @click="createProjectDialog = true" />
@@ -25,21 +25,24 @@
 
 <script setup async lang="ts">
 import { ElNotification } from 'element-plus'
-import { isAuthenticated, loggedInUser } from '~/helpers/auth'
-import { OrganizationPermission } from '~/types'
+import { RenameOrganizationErrorCode, isKetalJsonRpcError } from '~/api/ketal'
+import { isAuthenticated } from '~/helpers/auth'
 
 definePageMeta({
   auth: false
 })
 
-const { $api, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 const { params } = useRoute()
 const { status, data } = useAuth()
 
-const organization = await $api.getOrganization(params.organizationSlug)
+const organization = await $ketal.showOrganization({ organizationSlug: params.organizationSlug as string })
 const organizationName = ref(organization.name)
 const createProjectDialog = ref(false)
-const projects = ref(await $api.getOrganizationProjects(params.organizationSlug))
+
+const loadProjects = () => $ketal.listOrganizationProjects({ organizationId: organization.id })
+
+const projects = ref(await loadProjects())
 
 useHead({
   title: `${organization.name} | Dentest`
@@ -55,12 +58,10 @@ const onNameSubmitted = async () => {
       return
     }
 
-    const newOrganization = await $api.updateOrganization(
-      {
-        id: organization.id,
-        name: organizationName.value,
-      }
-    )
+    const newOrganization = await $ketal.renameOrganization({
+      organizationId: organization.id,
+      name: organizationName.value,
+    })
 
     ElNotification({
       title: 'Organization name updated',
@@ -70,7 +71,7 @@ const onNameSubmitted = async () => {
 
     $router.push($routes.organization(newOrganization.slug))
   } catch (error) {
-    if (error.statusCode === 409) {
+    if (isKetalJsonRpcError(error) && error.code === RenameOrganizationErrorCode.OrganizationAlreadyExists) {
       ElNotification({
         title: 'Already taken',
         message: 'The organization name already exists',
@@ -88,7 +89,7 @@ const onNameSubmitted = async () => {
 
 const onOrganizationLeft = async () => {
   try {
-    await $api.deleteOrganizationUser(organization.id, loggedInUser(data.value).id)
+    await $ketal.leaveOrganization({ organizationId: organization.id })
 
     ElNotification({
       title: 'Organization left',
@@ -108,7 +109,7 @@ const onOrganizationLeft = async () => {
 
 const onOrganizationDeleted = async () => {
   try {
-    await $api.deleteOrganization(organization.id)
+    await $ketal.deleteOrganization({ organizationId: organization.id })
 
     ElNotification({
       title: 'Organization deleted',
@@ -127,23 +128,18 @@ const onOrganizationDeleted = async () => {
 }
 
 const reloadProjects = async () => {
-  projects.value = await $api.getOrganizationProjects(params.organizationSlug)
+  projects.value = await loadProjects()
 }
 
-const canAdministrateOrganization = computed(() => organization.permissions.includes(OrganizationPermission.Admin))
+const canAdministrateOrganization = computed(() => organization.permissions.includes('admin'))
 
-const canCreateProject = computed(() => organization.permissions.some(
-  (p) => [OrganizationPermission.Admin, OrganizationPermission.ProjectCreate].includes(p)
+const canChangeOrganization = computed(() => canAdministrateOrganization.value && !organization.archived)
+
+const canCreateProject = computed(() => !organization.archived && organization.permissions.some(
+  (p) => p === 'admin' || p === 'project_create'
 ))
 
-const isOrganizationUser = computed(() => organization.permissions.some(
-  (p) => [
-    OrganizationPermission.Admin,
-    OrganizationPermission.ProjectWrite,
-    OrganizationPermission.ProjectCreate,
-    OrganizationPermission.Read
-  ].includes(p)
-))
+const isOrganizationUser = computed(() => organization.permissions.length > 0)
 
 const isLoggedIn = computed(() => isAuthenticated(status.value, data.value))
 </script>

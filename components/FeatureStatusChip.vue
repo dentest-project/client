@@ -8,7 +8,7 @@
 import { FeatureStatus } from '~/types'
 
 const props = defineProps<{
-  status: FeatureStatus
+  status: `${FeatureStatus}`
 }>()
 
 const statusColor = computed(() => {

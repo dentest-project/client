@@ -5,7 +5,6 @@
     <UsersTable
       :context="Context.Organization"
       :users="users"
-      :search-users-within-organization="false"
       @added="onUserAdded"
       @updated="onUserUpdated"
       @removed="onUserRemoved"
@@ -17,25 +16,27 @@
 import { ElNotification } from 'element-plus'
 import {
   AddUserToOrganizationErrorCode,
+  ChangeOrganizationMemberPermissionsErrorCode,
+  RemoveUserFromOrganizationErrorCode,
   isKetalJsonRpcError,
 } from '~/api/ketal'
+import type { OrganizationMemberOutput, UserListItemOutput } from '~/api/ketal'
 import {
-  type BaseUser,
   type BreadcrumbItems,
   Context,
-  type OrganizationUser,
 } from '~/types'
 
-const { $api, $ketal, $routes } = useNuxtApp()
+const { $ketal, $routes } = useNuxtApp()
 const { params } = useRoute()
 
-const organization = ref(await $api.getOrganization(params.organizationSlug))
-const users = ref(await $api.getOrganizationUsers(params.organizationSlug))
+const organization = ref(await $ketal.showOrganization({ organizationSlug: params.organizationSlug as string }))
+const loadUsers = () => $ketal.listOrganizationMembers({ organizationId: organization.value.id })
+const users = ref(await loadUsers())
 
-const onUserAdded = async (user: BaseUser) => {
+const onUserAdded = async (user: UserListItemOutput) => {
   try {
     await $ketal.addUserToOrganization({
-      organizationId: organization.value.id!,
+      organizationId: organization.value.id,
       userId: user.id,
     })
     ElNotification({
@@ -65,9 +66,12 @@ const onUserAdded = async (user: BaseUser) => {
   }
 }
 
-const onUserRemoved = async (user: OrganizationUser) => {
+const onUserRemoved = async (user: OrganizationMemberOutput) => {
   try {
-    await $api.deleteOrganizationUser(organization.value.id, user.user.id)
+    await $ketal.removeUserFromOrganization({
+      organizationId: organization.value.id,
+      userId: user.user.id,
+    })
     ElNotification({
       title: 'User removed',
       message: 'The user has been successfully removed from the organization',
@@ -75,39 +79,64 @@ const onUserRemoved = async (user: OrganizationUser) => {
     })
     await reload()
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message:
-        'An error occurred while removing the user from the organization',
-      type: 'error',
-    })
+    if (
+      isKetalJsonRpcError(error) &&
+      error.code ===
+        RemoveUserFromOrganizationErrorCode.OrganizationNeedsAnAdministrator
+    ) {
+      ElNotification({
+        title: 'Last administrator',
+        message: 'The last administrator of the organization cannot be removed',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message:
+          'An error occurred while removing the user from the organization',
+        type: 'error',
+      })
+    }
   }
 }
 
-const onUserUpdated = async (user: OrganizationUser) => {
+const onUserUpdated = async (user: OrganizationMemberOutput) => {
   try {
-    await $api.updateOrganizationUser(
-      organization.value.id,
-      user.user.id,
-      user.permissions,
-    )
+    await $ketal.changeOrganizationMemberPermissions({
+      organizationId: organization.value.id,
+      userId: user.user.id,
+      permissions: user.permissions,
+    })
     ElNotification({
       title: 'User updated',
       message: 'The organization user has been successfully updated',
       type: 'success',
     })
     await reload()
-  } catch (e) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while updating the organization user',
-      type: 'error',
-    })
+  } catch (error) {
+    if (
+      isKetalJsonRpcError(error) &&
+      error.code ===
+        ChangeOrganizationMemberPermissionsErrorCode.OrganizationNeedsAnAdministrator
+    ) {
+      ElNotification({
+        title: 'Last administrator',
+        message: 'The last administrator of the organization must stay administrator',
+        type: 'error',
+      })
+    } else {
+      ElNotification({
+        title: 'An error occurred',
+        message: 'An error occurred while updating the organization user',
+        type: 'error',
+      })
+    }
+    await reload()
   }
 }
 
 const reload = async () => {
-  users.value = await $api.getOrganizationUsers(params.organizationSlug)
+  users.value = await loadUsers()
 }
 
 const breadcrumb = computed(

@@ -13,19 +13,16 @@
 
 <script setup lang="ts">
 import { ElNotification } from 'element-plus'
-import { loggedInUser } from '~/helpers/auth'
-import type { Project } from '~/types'
 
 const props = defineProps<{
   modelValue: boolean,
-  project: Project
+  project: { id: string }
 }>()
-const { $api } = useNuxtApp()
-const { data } = useAuth()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['update:modelValue'])
 
-const token = ref((await $api.getProjectUserToken(props.project.id, loggedInUser(data.value).id)).token)
+const token = ref((await $ketal.revealMyPullToken({ projectId: props.project.id })).token)
 
 const onDialogStatusChanged = (e: boolean) => {
   emit('update:modelValue', e)
@@ -50,7 +47,7 @@ const onCopy = async () => {
 }
 
 const onRefresh = async () => {
-  token.value = (await $api.createProjectUserToken(props.project.id, loggedInUser(data.value).id)).token
+  token.value = (await $ketal.regenerateMyPullToken({ projectId: props.project.id })).token
 }
 </script>
 

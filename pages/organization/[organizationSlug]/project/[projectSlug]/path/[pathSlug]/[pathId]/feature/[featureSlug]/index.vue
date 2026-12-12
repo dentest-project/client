@@ -82,7 +82,7 @@ definePageMeta({
   auth: false
 })
 
-const { $api, $router, $routes } = useNuxtApp()
+const { $api, $ketal, $router, $routes } = useNuxtApp()
 const { params } = useRoute()
 const { status, data } = useAuth()
 
@@ -138,7 +138,7 @@ const updateFeatureStatus = async () => {
 
 const onDeleted = async () => {
   try {
-    await $api.deleteFeature(feature.value.id)
+    await $ketal.deleteFeature({ featureId: feature.value.id })
 
     ElNotification({
       title: 'Feature deleted',

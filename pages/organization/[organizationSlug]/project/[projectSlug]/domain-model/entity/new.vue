@@ -13,6 +13,7 @@
 </template>
 
 <script setup async lang="ts">
+import type { KetalProject } from '~/api/ketal'
 import { ElNotification } from 'element-plus'
 import {
   createEmptyDomainEntityDraft,
@@ -21,40 +22,39 @@ import {
 } from '~/helpers/domainModel'
 import {
   type BreadcrumbItems,
+  type DomainEntity,
   type DomainEntityDraft,
-  type DomainEntityList,
-  OrganizationPermission,
-  type Project,
-  ProjectPermission
+  type DomainEntityList
 } from '~/types'
 
 definePageMeta({
   auth: false
 })
 
-const { $api, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 const { params } = useRoute()
 
-const project = ref<Project>(await $api.getProject(params.projectSlug, params.organizationSlug))
-const projectDomainModel = ref<DomainEntityList>(await $api.getProjectDomainModel(project.value.id))
+const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
+  projectSlug: params.projectSlug as string,
+  organizationSlug: (params.organizationSlug as string | undefined) ?? null,
+}))
+const projectDomainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
 const domainEntity = ref<DomainEntityDraft>(createEmptyDomainEntityDraft(project.value.id))
 
 useHead({
   title: `New entity - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
 })
 
-const canWrite = computed(() => project.value.permissions.some(
-  permission => [ProjectPermission.Admin, ProjectPermission.Write].includes(permission)
-) || (
-  !!project.value.organization &&
-  project.value.organization.permissions.some(permission =>
-    [OrganizationPermission.Admin, OrganizationPermission.ProjectWrite].includes(permission)
+const canWrite = computed(() => !project.value.archived && (
+  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
+    !!project.value.organization &&
+    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
   )
 ))
 
 const onSubmitted = async (submittedEntity: DomainEntityDraft) => {
   try {
-    const createdEntity = await $api.createDomainEntity(toCreateDomainEntityRequest(submittedEntity))
+    const createdEntity = (await $ketal.createDomainEntity(toCreateDomainEntityRequest(submittedEntity))) as DomainEntity
 
     ElNotification({
       title: 'Entity created',
