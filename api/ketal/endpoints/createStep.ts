@@ -20,6 +20,7 @@ export type CreateStepResult = StepOutput
 export enum CreateStepErrorCode {
   AccessDenied = -32001,
   ProjectArchived = 20034,
+  FakeDataWithoutKind = 20090,
   UserNotAllowedToWriteInProject = 20018,
   TagNotFound = 20039,
   ProjectNotFound = 20014,

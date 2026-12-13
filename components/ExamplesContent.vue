@@ -33,20 +33,28 @@ const props = defineProps<{
 
 const emit = defineEmits(['update:modelValue'])
 
+const examples = ref(props.modelValue)
+
+watch(
+  () => props.modelValue,
+  (received) => {
+    examples.value = received
+  },
+)
+
 const onUpdate = ({ content }: { content: string[][] }, delay: Delay) => {
-  emit(
-    'update:modelValue',
-    Object.fromEntries(Object.keys(props.modelValue).map((key, keyId) => [
+  examples.value = Object.fromEntries(
+    Object.keys(examples.value).map((key, keyId) => [
       key,
-      content.flatMap((row) => row[keyId])])
-    ),
-    delay
+      content.flatMap((row) => row[keyId]),
+    ]),
   )
+  emit('update:modelValue', examples.value, delay)
 }
 
-const headers = computed(() => Object.keys(props.modelValue))
+const headers = computed(() => Object.keys(examples.value))
 
-const tableValue = computed(() => Object.values(props.modelValue)[0].map((keyExamples, keyExampleId) => Object.keys(props.modelValue).map((key) => props.modelValue[key][keyExampleId])))
+const tableValue = computed(() => Object.values(examples.value)[0].map((keyExamples, keyExampleId) => Object.keys(examples.value).map((key) => examples.value[key][keyExampleId])))
 </script>
 
 <style scoped>

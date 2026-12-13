@@ -23,6 +23,19 @@ import type { LoginParams } from '~/api/ketal'
 import { logIn } from '~/helpers/auth'
 
 const { $router } = useNuxtApp()
+const route = useRoute()
+
+const destinationAfterLogin = (): string => {
+  const redirect = route.query.redirect
+
+  const isLocal =
+    typeof redirect === 'string' &&
+    redirect.startsWith('/') &&
+    !redirect.startsWith('//') &&
+    !redirect.startsWith('/\\')
+
+  return isLocal ? redirect : '/'
+}
 
 definePageMeta({
   title: 'Login | Dentest',
@@ -44,7 +57,7 @@ const onSubmit = async (data: LoginParams): Promise<void> => {
       message: 'Welcome back!',
       type: 'success',
     })
-    setTimeout(() => { $router.push('/') }, 2000)
+    setTimeout(() => { $router.push(destinationAfterLogin()) }, 2000)
   } catch (error) {
     if (isKetalJsonRpcError(error) && error.code === LoginErrorCode.InvalidCredentials) {
       ElNotification({

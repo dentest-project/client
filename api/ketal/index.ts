@@ -91,6 +91,11 @@ import { fillTableParameter } from './endpoints/fillTableParameter'
 import { listProjectFeaturesWithBackground } from './endpoints/listProjectFeaturesWithBackground'
 import { pullFeatures } from './endpoints/pullFeatures'
 import { synchronizeIssue } from './endpoints/synchronizeIssue'
+import { showAssistantAuthorizationRequest } from './endpoints/showAssistantAuthorizationRequest'
+import { approveAssistantAuthorizationRequest } from './endpoints/approveAssistantAuthorizationRequest'
+import { denyAssistantAuthorizationRequest } from './endpoints/denyAssistantAuthorizationRequest'
+import { listMyAssistants } from './endpoints/listMyAssistants'
+import { disconnectAssistant } from './endpoints/disconnectAssistant'
 import { callKetalBatch } from './jsonRpc'
 import type {
   AddUserToOrganizationParams,
@@ -179,6 +184,10 @@ import type {
   ListProjectFeaturesWithBackgroundParams,
   PullFeaturesParams,
   SynchronizeIssueParams,
+  ShowAssistantAuthorizationRequestParams,
+  ApproveAssistantAuthorizationRequestParams,
+  DenyAssistantAuthorizationRequestParams,
+  DisconnectAssistantParams,
 } from './endpoints'
 import type {
   FeatureDetailedOutput,
@@ -491,6 +500,19 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
     updateMyPersonalInformation: (params: UpdateMyPersonalInformationParams) =>
       updateMyPersonalInformation(params, getAuthenticationOptions()),
     whoAmI: () => whoAmI(getAuthenticationOptions()),
+    showAssistantAuthorizationRequest: (
+      params: ShowAssistantAuthorizationRequestParams,
+    ) => showAssistantAuthorizationRequest(params, getAuthenticationOptions()),
+    approveAssistantAuthorizationRequest: (
+      params: ApproveAssistantAuthorizationRequestParams,
+    ) =>
+      approveAssistantAuthorizationRequest(params, getAuthenticationOptions()),
+    denyAssistantAuthorizationRequest: (
+      params: DenyAssistantAuthorizationRequestParams,
+    ) => denyAssistantAuthorizationRequest(params, getAuthenticationOptions()),
+    listMyAssistants: () => listMyAssistants(getAuthenticationOptions()),
+    disconnectAssistant: (params: DisconnectAssistantParams) =>
+      disconnectAssistant(params, getAuthenticationOptions()),
   }
 }
 

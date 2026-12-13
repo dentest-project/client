@@ -2,6 +2,7 @@
   <el-main>
     <h1>Update profile</h1>
     <UpdateMeForm @submit="onSubmit" @delete="onDelete" />
+    <ConnectedAssistants />
   </el-main>
 </template>
 

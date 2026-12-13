@@ -506,3 +506,27 @@ export interface DomainFixtureOutput {
 }
 
 export type DomainFixtureListOutput = Array<DomainFixtureOutput>
+
+export type AssistantScope = 'read' | 'write'
+
+export interface AssistantAuthorizationRequestOutput {
+  id: string
+  assistantId: string
+  assistantName: string
+  redirectHost: string
+  scopes: Array<AssistantScope>
+}
+
+export interface AssistantRedirectionOutput {
+  redirectUri: string
+}
+
+export interface AssistantConnectionOutput {
+  id: string
+  assistantId: string
+  assistantName: string
+  scopes: Array<AssistantScope>
+  connectedAt: string
+}
+
+export type AssistantConnectionListOutput = Array<AssistantConnectionOutput>

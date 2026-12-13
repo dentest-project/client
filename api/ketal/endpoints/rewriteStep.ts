@@ -18,6 +18,7 @@ export type RewriteStepResult = StepOutput
 export enum RewriteStepErrorCode {
   AccessDenied = -32001,
   ProjectArchived = 20034,
+  FakeDataWithoutKind = 20090,
   UserNotAllowedToWriteInProject = 20018,
   StepPartUsedInScenarios = 20040,
   TagNotFound = 20039,
