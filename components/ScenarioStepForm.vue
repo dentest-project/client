@@ -11,7 +11,7 @@
     <div class="ScenarioStepForm-inner">
       <div class="ScenarioStepForm-parts">
         <el-select
-          :model-value="modelValue.adverb"
+          :model-value="scenarioStep.adverb"
           size="small"
           class="ScenarioStepForm-adverbSelect"
           @update:model-value="onAdverbUpdate"
@@ -23,7 +23,7 @@
           <InlineStepParamForm
             v-else
             :model-value="part.param as InlineStepParam"
-            @update:model-value="(v, delay) => onInlineParamUpdated(part.paramIndex, v, delay)"
+            @update:model-value="(v) => onInlineParamUpdated(part.paramIndex, v)"
           />
         </span>
       </div>
@@ -37,11 +37,11 @@
       />
       <TableForm
         v-else-if="tableParam"
-        :model-value="modelValue.step?.extraParamTemplate ? { ...tableParam, content: tableParam.content.slice(1) } : tableParam"
-        :creatable-columns="!modelValue.step?.extraParamTemplate"
+        :model-value="scenarioStep.step?.extraParamTemplate ? { ...tableParam, content: tableParam.content.slice(1) } : tableParam"
+        :creatable-columns="!scenarioStep.step?.extraParamTemplate"
         :deletable-columns="true"
         :headers="headers"
-        :headerable="!modelValue.step?.extraParamTemplate"
+        :headerable="!scenarioStep.step?.extraParamTemplate"
         :cell-strategies="cellStrategies"
         @update:model-value="onTableParamUpdate"
       />
@@ -64,11 +64,13 @@
 <script setup lang="ts">
 import { Delete, Sort } from '@element-plus/icons-vue'
 import { fake } from '~/helpers/fake'
+import { useFeatureEditor } from '~/helpers/featureEditor'
 import {
   ContentStrategy,
   Delay,
   type InlineStepParam,
   isInlineStepParam,
+  type MultilineStepParam,
   type ScenarioStep,
   StepAdverb,
   StepParamType,
@@ -79,49 +81,66 @@ import {
 } from '~/types'
 
 const props = defineProps<{
-  modelValue: ScenarioStep
+  scenarioStep: ScenarioStep
 }>()
 
-const emit = defineEmits(['update:modelValue', 'delete'])
+const emit = defineEmits(['delete'])
+
+const { $ketal } = useNuxtApp()
+const editor = useFeatureEditor()
+const scenarioStepId = () => props.scenarioStep.id
 
 const onAdverbUpdate = (adverb: StepAdverb) => {
-  emit('update:modelValue', {
-    ...props.modelValue,
-    adverb
-  }, Delay.Delayed)
+  editor.apply((featureId) => $ketal.changeStepAdverb({ featureId, scenarioStepId: scenarioStepId(), adverb }))
 }
 
-const onInlineParamUpdated = (paramIndex: number, newValue: InlineStepParam, delay: Delay) => {
-  const params = [...props.modelValue.params]
+const onInlineParamUpdated = (paramIndex: number, newValue: InlineStepParam) => {
+  const param = props.scenarioStep.params[paramIndex] as InlineStepParam
 
-  params[paramIndex].content = newValue.content
-
-  emit('update:modelValue', {
-    ...props.modelValue,
-    params,
-  }, delay)
+  param.content = newValue.content
+  editor.applyLater(`inline-${scenarioStepId()}-${param.stepPart.id}`, (featureId) => $ketal.fillInlineParameter({
+    featureId,
+    scenarioStepId: scenarioStepId(),
+    stepPartId: param.stepPart.id,
+    content: newValue.content,
+  }))
 }
 
 const onMultilineParamUpdate = (newValue: string) => {
-  const params = [...props.modelValue.params]
-  const updatedParamIndex = props.modelValue.params.findIndex((param) => !isInlineStepParam(param))
+  const param = props.scenarioStep.params.find((param) => !isInlineStepParam(param)) as MultilineStepParam
 
-  params[updatedParamIndex].content = newValue
+  param.content = newValue
+  editor.applyLater(`multiline-${scenarioStepId()}`, (featureId) => $ketal.writeMultilineParameter({
+    featureId,
+    scenarioStepId: scenarioStepId(),
+    content: newValue,
+  }))
+}
 
-  emit('update:modelValue', {
-    ...props.modelValue,
-    params
-  }, Delay.Delayed)
+const fillTable = (table: TableStepParam, delay: Delay) => {
+  const change = (featureId: string) => $ketal.fillTableParameter({
+    featureId,
+    scenarioStepId: scenarioStepId(),
+    content: table.content,
+    headerRow: table.headerRow,
+    headerColumn: table.headerColumn,
+  })
+
+  if (delay === Delay.Delayed) {
+    editor.applyLater(`table-${scenarioStepId()}`, change)
+  } else {
+    editor.apply(change)
+  }
 }
 
 const onTableParamUpdate = (newValue: TableParamOptions & { content: string[][] }, delay: Delay, newHeaders?: string[]) => {
-  const params = [...props.modelValue.params]
-  const updatedParamIndex = props.modelValue.params.findIndex((param) => !isInlineStepParam(param))
+  const params = [...props.scenarioStep.params]
+  const updatedParamIndex = props.scenarioStep.params.findIndex((param) => !isInlineStepParam(param))
 
-  if (props.modelValue.step?.extraParamTemplate) {
+  if (props.scenarioStep.step?.extraParamTemplate) {
     const firstRow: string[] = newValue.content.length > 0
       ? (newHeaders ? newHeaders : headers.value)
-      : props.modelValue.step?.extraParamTemplate.map((item) => item.header)
+      : props.scenarioStep.step?.extraParamTemplate.map((item) => item.header)
 
     params[updatedParamIndex] = {
       ...params[updatedParamIndex] as TableStepParam,
@@ -137,17 +156,15 @@ const onTableParamUpdate = (newValue: TableParamOptions & { content: string[][] 
     }
   }
 
-  emit('update:modelValue', {
-    ...props.modelValue,
-    params
-  }, delay)
+  props.scenarioStep.params.splice(updatedParamIndex, 1, params[updatedParamIndex])
+  fillTable(params[updatedParamIndex] as TableStepParam, delay)
 }
 
 const addMissingColumnsFromStepDataTemplate = () => {
-  const params = [...props.modelValue.params]
-  const updatedParamIndex = props.modelValue.params.findIndex((param) => !isInlineStepParam(param))
-  const template = props.modelValue.step?.extraParamTemplate as TableStepParamTemplate
-  const presentColumns = (props.modelValue.params[updatedParamIndex] as TableStepParam).content[0]
+  const params = [...props.scenarioStep.params]
+  const updatedParamIndex = props.scenarioStep.params.findIndex((param) => !isInlineStepParam(param))
+  const template = props.scenarioStep.step?.extraParamTemplate as TableStepParamTemplate
+  const presentColumns = (props.scenarioStep.params[updatedParamIndex] as TableStepParam).content[0]
 
   params[updatedParamIndex] = {
     ...params[updatedParamIndex] as TableStepParam,
@@ -181,14 +198,12 @@ const addMissingColumnsFromStepDataTemplate = () => {
     })
   }
 
-  emit('update:modelValue', {
-    ...props.modelValue,
-    params
-  }, Delay.Instantly)
+  props.scenarioStep.params.splice(updatedParamIndex, 1, params[updatedParamIndex])
+  fillTable(params[updatedParamIndex] as TableStepParam, Delay.Instantly)
 }
 
 const availableAdverbs = computed(() => [
-  props.modelValue.step?.type as StepAdverb,
+  props.scenarioStep.step?.type as StepAdverb,
   StepAdverb.And,
   StepAdverb.But
 ].map((adverb) => ({
@@ -196,18 +211,18 @@ const availableAdverbs = computed(() => [
   value: adverb
 })))
 
-const parts = computed(() => props.modelValue.step?.parts.map((part) => ({
+const parts = computed(() => props.scenarioStep.step?.parts.map((part) => ({
   ...part,
-  paramIndex: (part.type === StepPartType.Param && props.modelValue.params.findIndex((param) => isInlineStepParam(param) && (param as InlineStepParam).stepPart.id === part.id)),
-  param: (part.type === StepPartType.Param && props.modelValue.params.find((param) => isInlineStepParam(param) && (param as InlineStepParam).stepPart.id === part.id))
+  paramIndex: (part.type === StepPartType.Param && props.scenarioStep.params.findIndex((param) => isInlineStepParam(param) && (param as InlineStepParam).stepPart.id === part.id)),
+  param: (part.type === StepPartType.Param && props.scenarioStep.params.find((param) => isInlineStepParam(param) && (param as InlineStepParam).stepPart.id === part.id))
 })))
 
-const multilineParam = computed(() => props.modelValue.step?.extraParamType === StepParamType.Multiline && props.modelValue.params.find((param) => !isInlineStepParam(param)))
+const multilineParam = computed(() => props.scenarioStep.step?.extraParamType === StepParamType.Multiline && props.scenarioStep.params.find((param) => !isInlineStepParam(param)))
 
-const tableParam = computed(() => props.modelValue.step?.extraParamType === StepParamType.Table && props.modelValue.params.find((param) => !isInlineStepParam(param)) as TableStepParam)
+const tableParam = computed(() => props.scenarioStep.step?.extraParamType === StepParamType.Table && props.scenarioStep.params.find((param) => !isInlineStepParam(param)) as TableStepParam)
 
 const tableParamWithTemplateAndMissingColumns = computed(() => {
-  if (!tableParam.value || !props.modelValue.step?.extraParamTemplate) {
+  if (!tableParam.value || !props.scenarioStep.step?.extraParamTemplate) {
     return false
   }
 
@@ -217,7 +232,7 @@ const tableParamWithTemplateAndMissingColumns = computed(() => {
     return false
   }
 
-  const template = props.modelValue.step?.extraParamTemplate as TableStepParamTemplate
+  const template = props.scenarioStep.step?.extraParamTemplate as TableStepParamTemplate
   const missingColumns = template.map((tpl, i) => ({
     ...tpl,
     order: i
@@ -226,14 +241,14 @@ const tableParamWithTemplateAndMissingColumns = computed(() => {
   return missingColumns.length > 0 ? missingColumns : false
 })
 
-const cellStrategies = computed(() => props.modelValue.step?.extraParamTemplate?.map((col) => ({
+const cellStrategies = computed(() => props.scenarioStep.step?.extraParamTemplate?.map((col) => ({
   header: col.header,
   choices: col.choices,
   fakeDataType: col.fakeDataType,
   strategy: col.strategy
 })))
 
-const headers = computed(() => props.modelValue.step?.extraParamTemplate ? (props.modelValue.params.find((param) => !isInlineStepParam(param)) as TableStepParam).content[0] : undefined)
+const headers = computed(() => props.scenarioStep.step?.extraParamTemplate ? (props.scenarioStep.params.find((param) => !isInlineStepParam(param)) as TableStepParam).content[0] : undefined)
 </script>
 
 <style>

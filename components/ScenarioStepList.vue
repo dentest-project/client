@@ -1,48 +1,64 @@
 <template>
   <SlickList
     v-if="mode === Mode.Edit"
-    :list="modelValue"
+    :list="steps"
     useDragHandle
-    @update:list="(list) => emit('update:modelValue', list, Delay.Instantly)"
+    @update:list="onReordered"
   >
-    <SlickItem v-for="(step, i) in modelValue" :key="step.id" :index="i">
-      <ScenarioStepForm
-        :model-value="step"
-        @update:model-value="(newVal, delay) => onUpdate(i, newVal, delay)"
-        @delete="() => onDelete(i)"
-      />
+    <SlickItem v-for="(step, i) in steps" :key="step.id" :index="i">
+      <ScenarioStepForm :scenario-step="step" @delete="() => onDelete(step)" />
     </SlickItem>
   </SlickList>
   <ScenarioStepDisplay
     v-else
-    v-for="(step) in modelValue"
+    v-for="(step) in steps"
     :step="step"
   />
 </template>
 
 <script setup lang="ts">
-import { Delay, Mode, type ScenarioStep } from '~/types'
+import { useFeatureEditor } from '~/helpers/featureEditor'
+import { Mode, type ScenarioStep } from '~/types'
 
 const props = defineProps<{
-  modelValue: ScenarioStep[],
+  steps: ScenarioStep[],
   mode: Mode
 }>()
 
-const emit = defineEmits(['update:modelValue'])
+const { $ketal } = useNuxtApp()
+const editor = useFeatureEditor()
 
-const onUpdate = (i: number, step: ScenarioStep, delay: Delay) => {
-  const updatedList = [...props.modelValue]
+const movedStepOf = (reordered: ScenarioStep[]): { step: ScenarioStep, position: number } | null => {
+  const first = reordered.findIndex((step, i) => step.id !== props.steps[i]?.id)
 
-  updatedList.splice(i, 1, step)
+  if (first === -1) {
+    return null
+  }
 
-  emit('update:modelValue', updatedList, delay)
+  if (reordered[first].id === props.steps[first + 1]?.id) {
+    const step = props.steps[first]
+
+    return { step, position: reordered.findIndex((candidate) => candidate.id === step.id) }
+  }
+
+  return { step: reordered[first], position: first }
 }
 
-const onDelete = (i: number) => {
-  const updatedList = [...props.modelValue]
+const onReordered = (reordered: ScenarioStep[]) => {
+  const moved = movedStepOf(reordered)
 
-  updatedList.splice(i, 1)
+  if (!moved) {
+    return
+  }
 
-  emit('update:modelValue', updatedList, Delay.Delayed)
+  editor.apply((featureId) => $ketal.moveStepInScenario({
+    featureId,
+    scenarioStepId: moved.step.id,
+    position: moved.position,
+  }))
+}
+
+const onDelete = (step: ScenarioStep) => {
+  editor.apply((featureId) => $ketal.removeStepFromScenario({ featureId, scenarioStepId: step.id }))
 }
 </script>

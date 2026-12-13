@@ -23,7 +23,7 @@ const props = defineProps<{
   folder: PathListItemOutput,
   project: KetalProject
 }>()
-const { $api, $ketal } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
 const emit = defineEmits(['moved', 'update:modelValue'])
 
@@ -31,9 +31,9 @@ const rootFolder = ref<FolderTreeOutput | null>(null)
 
 const onDestinationSelected = async (newParent: TreeElement) => {
   try {
-    await $api.updateFeaturePath({
-      id: props.feature.id,
-      newParentId: newParent.id
+    await $ketal.moveFeature({
+      featureId: props.feature.id,
+      folderId: newParent.id
     })
 
     emit('moved')

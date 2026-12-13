@@ -169,6 +169,59 @@ export interface FeatureDetailedOutput {
   status: 'draft' | 'ready_to_dev' | 'live'
   description: string
   folder: PathListItemOutput
+  tags: Array<TagOutput>
+  issues: Array<FeatureIssueOutput>
+  scenarios: Array<ScenarioOutput>
+}
+
+export interface FeatureIssueOutput {
+  id: string
+  issueTracker: 'jira'
+  link: string
+}
+
+export interface ScenarioOutput {
+  id: string
+  type: 'background' | 'outline' | 'regular'
+  title: string
+  steps: Array<ScenarioStepOutput>
+  examples: Array<ExampleOutput>
+  tags: Array<TagOutput>
+}
+
+export interface ScenarioStepOutput {
+  id: string
+  adverb: 'given' | 'when' | 'then' | 'and' | 'but'
+  step: StepOutput
+  params: Array<StepParameterOutput>
+}
+
+export type StepParameterOutput =
+  | { type: 'inline'; id: string; content: string; stepPart: { id: string } }
+  | { type: 'multiline'; id: string; content: string }
+  | {
+      type: 'table'
+      id: string
+      content: Array<Array<string>>
+      headerRow: boolean
+      headerColumn: boolean
+    }
+
+export interface ExampleOutput {
+  name: string
+  values: Array<string>
+}
+
+export interface ExampleInput {
+  name: string
+  values: Array<string>
+}
+
+export interface PulledFeatureOutput {
+  id: string
+  displayPath: string
+  path: string
+  feature: string
 }
 
 export interface TagOutput {

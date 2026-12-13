@@ -461,13 +461,6 @@ interface ProjectUser {
   permissions: Array<ProjectPermission>
 }
 
-interface PulledFeature {
-  id: string,
-  displayPath: string,
-  path: string,
-  feature: string
-}
-
 interface ProjectUserToken {
   token: string
 }
@@ -557,28 +550,6 @@ interface Tag {
   name: string,
   color: string
 }
-
-interface UpdateFeature {
-  id: string,
-  path: UpdateFeaturePath,
-  title: string,
-  description: string,
-  scenarios: Array<Scenario>,
-  tags: Tag[]
-  issues: Issue[]
-}
-
-interface UpdateFeatureParentPath {
-  id: string,
-  newParentId: string
-}
-
-interface UpdateFeatureStatus {
-  id: string,
-  status: FeatureStatus
-}
-
-interface UpdateFeaturePath extends CreateFeaturePath {}
 
 interface UpdateDomainEntityRequest extends CreateDomainEntityRequest {
   id: string
@@ -695,7 +666,6 @@ export {
   ProjectUserList,
   ProjectUserToken,
   ProjectVisibility,
-  PulledFeature,
   SaveStatus,
   Scenario,
   ScenarioStep,
@@ -713,10 +683,6 @@ export {
   Tag,
   TableStepParamTemplate,
   TableStepParamTemplateColumn,
-  UpdateFeature,
-  UpdateFeaturePath,
-  UpdateFeatureParentPath,
-  UpdateFeatureStatus,
   UpdateDomainFixtureRequest,
   UpdateDomainEntityRequest,
   UpdateOrganizationName,

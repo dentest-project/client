@@ -4,32 +4,29 @@
       <div style="width: 100%; box-sizing: border-box;">
         <Breadcrumb :items="breadcrumb" />
         <EditableTitle
-          v-if="isLoggedIn && canWrite && feature.status === FeatureStatus.Draft"
-          v-model="featureTitle"
+          v-if="canEdit"
+          v-model="title"
           label="Title"
-          @update:model-value="markUnsaved"
-          @cancel="markSaved"
-          @submit="save"
+          @submit="onTitleSubmitted"
         />
         <h1 v-else>{{ feature.title }}</h1>
         <ActionsBar>
-          <FeatureStatusButton v-if="canWrite" :status="feature.status" @click="updateFeatureStatus" />
+          <FeatureStatusButton v-if="canWrite" :status="feature.status" @click="onStatusChanged" />
           <FeatureStatusChip v-else :status="feature.status" />
-          <SaveStatusChip v-if="canWrite && feature.status === FeatureStatus.Draft" :status="saveStatus" />
-          <PullFeatureButton v-if="canPull" @click="openPullFeatureDialog" />
-          <DeleteButton v-if="canWrite && feature.status === FeatureStatus.Draft" label="Delete feature" @deleted="onDeleted" />
+          <SaveStatusChip v-if="canEdit" :status="saveStatus" />
+          <PullFeatureButton v-if="canPull" @click="pullFeatureDialogOpened = true" />
+          <DeleteButton v-if="canEdit" label="Delete feature" @deleted="onDeleted" />
         </ActionsBar>
         <div>
           <FeatureIssuesCollection
-            v-model="feature.issues"
-            :mode="isLoggedIn && canWrite && feature.status === FeatureStatus.Draft ? Mode.Edit : Mode.View"
-            :issue-trackers="issueTrackerConfigurations.map(c => c.issueTracker)"
-            @update:model-value="prepareSave"
+            :issues="feature.issues"
+            :mode="canEdit ? Mode.Edit : Mode.View"
+            :issue-trackers="issueTrackers"
           />
         </div>
         <TagsSelector
-          v-if="canWrite && feature.status === FeatureStatus.Draft"
-          :project="feature.rootProject as Project"
+          v-if="canEdit"
+          :project="project"
           :model-value="feature.tags"
           @update:model-value="onTagsSelected"
         />
@@ -37,44 +34,42 @@
         <Panel type="info">
           <EditableParagraph
             placeholder="Feature description"
-            :editable="canWrite && feature.status === FeatureStatus.Draft"
-            v-model="feature.description"
-            @update:model-value="markUnsaved"
-            @cancel="markSaved"
-            @submit="save"
+            :editable="canEdit"
+            v-model="description"
+            @cancel="description = feature.description"
+            @submit="onDescriptionSubmitted"
           />
         </Panel>
         <ScenarioList
-          v-model="feature.scenarios"
-          :project="feature.rootProject as Project"
-          :can-write="canWrite && feature.status === FeatureStatus.Draft"
-          @update:model-value="(newValue, delay) => chooseSaveStrategy(delay)"
-          @scenario-added="saveScenariosInstantly"
+          :scenarios="scenarios"
+          :project="project"
+          :can-write="canEdit"
         />
       </div>
     </el-main>
-    <el-aside v-if="isLoggedIn && canWrite && feature.status === FeatureStatus.Draft" class="Feature-side">
-      <StepsBank :project="feature.rootProject as Project" @step-updated="onStepUpdated" />
+    <el-aside v-if="canEdit" class="Feature-side">
+      <StepsBank :project="project" @step-updated="reload" />
     </el-aside>
   </el-container>
-  <PullFeatureDialog v-if="canPull && !!feature" v-model="pullFeatureDialogOpened" :feature="feature" />
+  <PullFeatureDialog v-if="canPull" v-model="pullFeatureDialogOpened" :feature-id="feature.id" :project-id="project.id" />
 </template>
 
 <script setup async lang="ts">
 import { ElNotification } from 'element-plus'
+import {
+  RenameFeatureErrorCode,
+  isKetalJsonRpcError,
+} from '~/api/ketal'
+import type { FeatureDetailedOutput, FolderParentOutput, KetalFolder } from '~/api/ketal'
 import { isAuthenticated } from '~/helpers/auth'
+import { applyTagChanges, createFeatureEditor, featureEditorKey } from '~/helpers/featureEditor'
+import { scenariosOf } from '~/helpers/featureScenarios'
 import {
   type BreadcrumbItems,
-  Delay,
-  type Feature,
   FeatureStatus,
+  IssueTracker,
   Mode,
-  OrganizationPermission,
-  type Path,
-  type Project,
-  ProjectPermission,
   SaveStatus,
-  type Scenario,
   type Tag
 } from '~/types'
 
@@ -82,58 +77,112 @@ definePageMeta({
   auth: false
 })
 
-const { $api, $ketal, $router, $routes } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 const { params } = useRoute()
 const { status, data } = useAuth()
 
-const feature = ref<Feature>(await $api.getFeature(params.pathId, params.featureSlug));
-const issueTrackerConfigurations = ref(await $api.getFeatureIssueTrackerConfigurations(params.pathId, params.featureSlug))
+const loadFeature = () => $ketal.showFolderFeature({
+  folderId: params.pathId as string,
+  projectSlug: params.projectSlug as string,
+  organizationSlug: (params.organizationSlug as string | undefined) ?? null,
+  featureSlug: params.featureSlug as string,
+})
+
+const loaded = await loadFeature()
+const folder = ref<KetalFolder>(loaded.folder)
+const feature = ref<FeatureDetailedOutput>(loaded.feature)
+const scenarios = ref(scenariosOf(loaded.feature))
+const title = ref(loaded.feature.title)
+const description = ref(loaded.feature.description)
 const saveStatus = ref(SaveStatus.Saved)
 const pullFeatureDialogOpened = ref(false)
+const project = computed(() => folder.value.rootProject)
 
-let saveTimeout;
-let saveRequestId = 0
-let changeVersion = 0
-let saveInFlight = false
-let pendingSaveRequested = false
-let pendingFeatureReload = false
+const show = (shown: FeatureDetailedOutput) => {
+  const slugChanged = shown.slug !== feature.value.slug
 
-const featureTitle = computed({
-  get: (): string => feature.value.title,
-  set: (value: string) => {
-    feature.value = {
-      ...feature.value,
-      title: value
-    }
+  feature.value = shown
+  scenarios.value = scenariosOf(shown)
+  title.value = shown.title
+  description.value = shown.description
+
+  if (slugChanged) {
+    $router.replace($routes.folderFeature(project.value, folder.value, shown))
   }
-})
+}
 
-useHead({
-  title: (feature.value.rootProject?.organization
-    ? `${feature.value.title} - ${feature.value.rootProject?.title} - ${feature.value.rootProject?.organization.name}`
-    : `${feature.value.title} - ${feature.value.rootProject?.title}`) + ' | Dentest'
-})
+const reload = async () => {
+  const reloaded = await loadFeature()
 
-const updateFeatureStatus = async () => {
-  try {
-    await $api.updateFeatureStatus({
-      status: nextStatus.value,
-      id: feature.value.id
-    })
-    feature.value.status = nextStatus.value
+  folder.value = reloaded.folder
+  show(reloaded.feature)
+}
 
-    ElNotification({
-      title: 'Feature status updated',
-      message: 'The feature status has been successfully updated',
-      type: 'success',
-    })
-  } catch (error) {
+const editor = createFeatureEditor({
+  featureId: () => feature.value.id,
+  onStatus: (newStatus) => {
+    saveStatus.value = newStatus
+  },
+  onSaved: show,
+  onFailed: async (error) => {
     ElNotification({
       title: 'An error occurred',
-      message: 'An error occurred while updating the feature status',
+      message: isKetalJsonRpcError(error) && error.code === RenameFeatureErrorCode.FeatureAlreadyExists
+        ? 'Another feature of this folder already has this title'
+        : 'An error occurred while saving the feature',
       type: 'error',
     })
+    await reload()
+  },
+})
+
+provide(featureEditorKey, editor)
+
+useHead({
+  title: (project.value.organization
+    ? `${feature.value.title} - ${project.value.title} - ${project.value.organization.name}`
+    : `${feature.value.title} - ${project.value.title}`) + ' | Dentest'
+})
+
+const onTitleSubmitted = () => {
+  if (title.value === feature.value.title) {
+    return
   }
+
+  editor.apply((featureId) => $ketal.renameFeature({ featureId, title: title.value }))
+}
+
+const onDescriptionSubmitted = () => {
+  if (description.value === feature.value.description) {
+    return
+  }
+
+  editor.apply((featureId) => $ketal.describeFeature({ featureId, description: description.value }))
+}
+
+const onTagsSelected = (tags: Tag[]) => {
+  applyTagChanges(editor, feature.value.tags, tags, {
+    tag: (featureId, tagId) => $ketal.tagFeature({ featureId, tagId }),
+    untag: (featureId, tagId) => $ketal.untagFeature({ featureId, tagId }),
+  })
+}
+
+const onStatusChanged = async () => {
+  await editor.apply((featureId) => {
+    if (feature.value.status === FeatureStatus.Draft) {
+      return $ketal.markFeatureReadyToDev({ featureId })
+    }
+
+    return feature.value.status === FeatureStatus.ReadyToDev
+      ? $ketal.markFeatureLive({ featureId })
+      : $ketal.returnFeatureToDraft({ featureId })
+  })
+
+  ElNotification({
+    title: 'Feature status updated',
+    message: 'The feature status has been successfully updated',
+    type: 'success',
+  })
 }
 
 const onDeleted = async () => {
@@ -146,7 +195,7 @@ const onDeleted = async () => {
       type: 'success',
     })
 
-    $router.push($routes.path(feature.value.path))
+    $router.push($routes.folder(project.value, folder.value))
   } catch (error) {
     ElNotification({
       title: 'An error occurred',
@@ -156,173 +205,24 @@ const onDeleted = async () => {
   }
 }
 
-const reloadFeature = async () => {
-  feature.value = await $api.getFeature(params.pathId, params.featureSlug)
-}
+const isLoggedIn = computed(() => isAuthenticated(status.value, data.value))
 
-const markUnsaved = () => {
-  changeVersion += 1
-  saveStatus.value = SaveStatus.NotSaved
-}
-
-const markSaved = () => {
-  saveStatus.value = SaveStatus.Saved
-}
-
-const onTagsSelected = async (tags: Tag[]) => {
-  feature.value.tags = await new Promise((resolve) => {
-    resolve(tags)
-  })
-
-  prepareSave()
-}
-
-const chooseSaveStrategy = (delay: Delay) => {
-  if (delay === Delay.Delayed) {
-    prepareSave()
-
-    return
-  }
-
-  markUnsaved()
-  save()
-}
-
-const prepareSave = () => {
-  markUnsaved()
-  if (saveTimeout) {
-    clearTimeout(saveTimeout)
-  }
-
-  saveTimeout = setTimeout(save, 2000)
-}
-
-const saveScenariosInstantly = (scenarios: Scenario[]) => {
-  feature.value.scenarios = scenarios
-
-  markUnsaved()
-
-  if (saveTimeout) {
-    clearTimeout(saveTimeout)
-  }
-
-  save()
-}
-
-const save = async () => {
-  if (saveTimeout) {
-    clearTimeout(saveTimeout)
-    saveTimeout = undefined
-  }
-
-  if (saveInFlight) {
-    pendingSaveRequested = true
-    return
-  }
-
-  saveInFlight = true
-  const requestId = ++saveRequestId
-  const changeVersionAtStart = changeVersion
-
-  try {
-    saveStatus.value = SaveStatus.Saving
-
-    const featureSnapshot = JSON.parse(JSON.stringify(feature.value)) as Feature
-
-    const savedFeature = await $api.saveFeature({
-      id: featureSnapshot.id,
-      title: featureSnapshot.title,
-      description: featureSnapshot.description,
-      scenarios: featureSnapshot.scenarios,
-      tags: featureSnapshot.tags,
-      issues: featureSnapshot.issues,
-      path: {
-        id: featureSnapshot.path.id
-      }
-    })
-
-    if (requestId !== saveRequestId) {
-      return
-    }
-
-    if (changeVersion !== changeVersionAtStart) {
-      saveStatus.value = SaveStatus.NotSaved
-      return
-    }
-
-    saveStatus.value = SaveStatus.Saved
-
-    if (savedFeature.slug !== params.featureSlug) {
-      $router.push($routes.feature(savedFeature.path, savedFeature))
-    }
-
-    feature.value = savedFeature
-
-    if (pendingFeatureReload) {
-      pendingFeatureReload = false
-      await reloadFeature()
-    }
-  } catch (error) {
-    if (requestId !== saveRequestId) {
-      return
-    }
-    saveStatus.value = SaveStatus.NotSaved
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while saving the feature',
-      type: 'error',
-    })
-  } finally {
-    if (requestId === saveRequestId) {
-      saveInFlight = false
-    }
-
-    if (pendingSaveRequested) {
-      pendingSaveRequested = false
-      if (changeVersion !== changeVersionAtStart) {
-        await save()
-      }
-    }
-  }
-}
-
-const onStepUpdated = async () => {
-  if (saveStatus.value !== SaveStatus.Saved) {
-    pendingFeatureReload = true
-    if (saveStatus.value === SaveStatus.NotSaved) {
-      save()
-    }
-    return
-  }
-
-  await reloadFeature()
-}
-
-const openPullFeatureDialog = () => {
-  pullFeatureDialogOpened.value = true
-}
-
-const nextStatus = computed(() => {
-  if (feature.value.status === FeatureStatus.Draft) {
-    return FeatureStatus.ReadyToDev
-  }
-
-  return feature.value.status === FeatureStatus.ReadyToDev ? FeatureStatus.Live : FeatureStatus.Draft
-})
-
-const featureSummary = computed(() => feature.value.summary?.trim() ?? '')
-
-const canWrite = computed(() => !!feature.value.rootProject &&
+const canWrite = computed(() => isLoggedIn.value && !project.value.archived &&
   (
-    feature.value.rootProject.permissions.some(p => ([ProjectPermission.Admin, ProjectPermission.Write] as ProjectPermission[]).includes(p)) ||
+    project.value.permissions.some(p => p === 'admin' || p === 'write') ||
     (
-      !!feature.value.rootProject.organization &&
-      feature.value.rootProject.organization.permissions.some(p => ([OrganizationPermission.Admin, OrganizationPermission.ProjectWrite] as OrganizationPermission[]).includes(p))
+      !!project.value.organization &&
+      project.value.organization.permissions.some(p => p === 'admin' || p === 'project_write')
     )
   )
 )
 
-const canPull = computed(() => !!feature.value.rootProject && feature.value.rootProject.permissions.includes(ProjectPermission.Pull) && feature.value.status === FeatureStatus.ReadyToDev)
+const canEdit = computed(() => canWrite.value && feature.value.status === FeatureStatus.Draft)
+
+const canPull = computed(() => project.value.permissions.includes('pull') && feature.value.status === FeatureStatus.ReadyToDev)
+
+const issueTrackers = computed(() => (project.value.organization?.issueTrackers ?? [])
+  .map((tracker) => tracker.issueTracker as IssueTracker))
 
 const breadcrumb = computed((): BreadcrumbItems => {
   const items = [
@@ -332,32 +232,30 @@ const breadcrumb = computed((): BreadcrumbItems => {
       disabled: true
     }
   ] as BreadcrumbItems
-  let currentPath: Path | undefined = feature.value.path
+  let currentFolder: FolderParentOutput | KetalFolder | null = folder.value
 
-  while (currentPath) {
+  while (currentFolder) {
+    const isRootFolder = currentFolder.parent === null
+
     items.push({
-      text: currentPath.project ? currentPath.project.title : currentPath.path,
-      href: $routes.path(currentPath),
+      text: isRootFolder ? project.value.title : currentFolder.name,
+      href: $routes.folder(project.value, currentFolder),
       disabled: false,
     })
 
-    if (currentPath.project && currentPath.project.organization) {
+    if (isRootFolder && project.value.organization) {
       items.push({
-        text: currentPath.project.organization.name,
-        href: $routes.organization(
-          currentPath.project?.organization.slug
-        ),
+        text: project.value.organization.name,
+        href: $routes.organization(project.value.organization.slug),
         disabled: false,
       })
     }
 
-    currentPath = currentPath.parent
+    currentFolder = currentFolder.parent
   }
 
   return items.reverse()
 })
-
-const isLoggedIn = computed(() => isAuthenticated(status.value, data.value))
 </script>
 
 <style scoped>

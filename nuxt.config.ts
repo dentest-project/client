@@ -133,7 +133,6 @@ export default defineNuxtConfig({
    ** Plugins to load before mounting the App
    */
   plugins: [
-    '~/plugins/api.ts',
     '~/plugins/colors.ts',
     '~/plugins/draggable.ts',
     '~/plugins/ketal.ts',

@@ -14,16 +14,16 @@
 </template>
 
 <script setup lang="ts">
-import type { Feature, Project } from '~/types'
+import type { FeatureSummaryOutput } from '~/api/ketal'
 
 const props = defineProps<{
-  modelValue?: Pick<Feature, 'id' | 'title'>,
-  project: Project
+  modelValue?: FeatureSummaryOutput,
+  project: { id: string }
 }>()
 
-const { $api } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 
-const features = ref<Pick<Feature, 'id' | 'title'>[]>([])
+const features = ref<FeatureSummaryOutput[]>([])
 
 const emit = defineEmits(['update:modelValue'])
 
@@ -32,7 +32,7 @@ const onUpdate = (newValue: string) => {
 }
 
 onMounted(async () => {
-  features.value = await $api.getProjectFeaturesWithBackground(props.project.id)
+  features.value = await $ketal.listProjectFeaturesWithBackground({ projectId: props.project.id })
 })
 
 const selectValue = computed(() => props.modelValue?.id)

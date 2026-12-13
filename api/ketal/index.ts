@@ -57,6 +57,39 @@ import { showFixture } from './endpoints/showFixture'
 import { createFixture } from './endpoints/createFixture'
 import { reviseFixture } from './endpoints/reviseFixture'
 import { deleteFixture } from './endpoints/deleteFixture'
+import { showFeature } from './endpoints/showFeature'
+import { renameFeature } from './endpoints/renameFeature'
+import { describeFeature } from './endpoints/describeFeature'
+import { tagFeature } from './endpoints/tagFeature'
+import { untagFeature } from './endpoints/untagFeature'
+import { linkIssue } from './endpoints/linkIssue'
+import { unlinkIssue } from './endpoints/unlinkIssue'
+import { markFeatureReadyToDev } from './endpoints/markFeatureReadyToDev'
+import { markFeatureLive } from './endpoints/markFeatureLive'
+import { returnFeatureToDraft } from './endpoints/returnFeatureToDraft'
+import { moveFeature } from './endpoints/moveFeature'
+import { addScenario } from './endpoints/addScenario'
+import { renameScenario } from './endpoints/renameScenario'
+import { moveScenarioUp } from './endpoints/moveScenarioUp'
+import { moveScenarioDown } from './endpoints/moveScenarioDown'
+import { duplicateScenario } from './endpoints/duplicateScenario'
+import { removeScenario } from './endpoints/removeScenario'
+import { turnScenarioIntoBackground } from './endpoints/turnScenarioIntoBackground'
+import { turnBackgroundIntoScenario } from './endpoints/turnBackgroundIntoScenario'
+import { copyBackgroundFromFeature } from './endpoints/copyBackgroundFromFeature'
+import { tagScenario } from './endpoints/tagScenario'
+import { untagScenario } from './endpoints/untagScenario'
+import { fillExamples } from './endpoints/fillExamples'
+import { addStepToScenario } from './endpoints/addStepToScenario'
+import { moveStepInScenario } from './endpoints/moveStepInScenario'
+import { removeStepFromScenario } from './endpoints/removeStepFromScenario'
+import { changeStepAdverb } from './endpoints/changeStepAdverb'
+import { fillInlineParameter } from './endpoints/fillInlineParameter'
+import { writeMultilineParameter } from './endpoints/writeMultilineParameter'
+import { fillTableParameter } from './endpoints/fillTableParameter'
+import { listProjectFeaturesWithBackground } from './endpoints/listProjectFeaturesWithBackground'
+import { pullFeatures } from './endpoints/pullFeatures'
+import { synchronizeIssue } from './endpoints/synchronizeIssue'
 import { callKetalBatch } from './jsonRpc'
 import type {
   AddUserToOrganizationParams,
@@ -112,8 +145,42 @@ import type {
   CreateFixtureParams,
   ReviseFixtureParams,
   DeleteFixtureParams,
+  ShowFeatureParams,
+  RenameFeatureParams,
+  DescribeFeatureParams,
+  TagFeatureParams,
+  UntagFeatureParams,
+  LinkIssueParams,
+  UnlinkIssueParams,
+  MarkFeatureReadyToDevParams,
+  MarkFeatureLiveParams,
+  ReturnFeatureToDraftParams,
+  MoveFeatureParams,
+  AddScenarioParams,
+  RenameScenarioParams,
+  MoveScenarioUpParams,
+  MoveScenarioDownParams,
+  DuplicateScenarioParams,
+  RemoveScenarioParams,
+  TurnScenarioIntoBackgroundParams,
+  TurnBackgroundIntoScenarioParams,
+  CopyBackgroundFromFeatureParams,
+  TagScenarioParams,
+  UntagScenarioParams,
+  FillExamplesParams,
+  AddStepToScenarioParams,
+  MoveStepInScenarioParams,
+  RemoveStepFromScenarioParams,
+  ChangeStepAdverbParams,
+  FillInlineParameterParams,
+  WriteMultilineParameterParams,
+  FillTableParameterParams,
+  ListProjectFeaturesWithBackgroundParams,
+  PullFeaturesParams,
+  SynchronizeIssueParams,
 } from './endpoints'
 import type {
+  FeatureDetailedOutput,
   FolderDetailedOutput,
   OrganizationOverviewOutput,
   ProjectDetailedOutput,
@@ -204,7 +271,95 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
     return { ...folder, rootProject: { ...project, organization } }
   }
 
+  const showFolderFeature = async (
+    params: ShowFolderParams &
+      ShowProjectParams & { featureSlug: string },
+  ): Promise<{ folder: KetalFolder; feature: FeatureDetailedOutput }> => {
+    const folder = await showFolderWithProject(params)
+    const summary = folder.features.find(
+      (feature) => feature.slug === params.featureSlug,
+    )
+
+    if (!summary) {
+      throw new Error(`No feature ${params.featureSlug} in this folder`)
+    }
+
+    const feature = await showFeature(
+      { featureId: summary.id },
+      getOptionalAuthenticationOptions(),
+    )
+
+    return { folder, feature }
+  }
+
   return {
+    showFeature: (params: ShowFeatureParams) =>
+      showFeature(params, getOptionalAuthenticationOptions()),
+    renameFeature: (params: RenameFeatureParams) =>
+      renameFeature(params, getAuthenticationOptions()),
+    describeFeature: (params: DescribeFeatureParams) =>
+      describeFeature(params, getAuthenticationOptions()),
+    tagFeature: (params: TagFeatureParams) =>
+      tagFeature(params, getAuthenticationOptions()),
+    untagFeature: (params: UntagFeatureParams) =>
+      untagFeature(params, getAuthenticationOptions()),
+    linkIssue: (params: LinkIssueParams) =>
+      linkIssue(params, getAuthenticationOptions()),
+    unlinkIssue: (params: UnlinkIssueParams) =>
+      unlinkIssue(params, getAuthenticationOptions()),
+    markFeatureReadyToDev: (params: MarkFeatureReadyToDevParams) =>
+      markFeatureReadyToDev(params, getAuthenticationOptions()),
+    markFeatureLive: (params: MarkFeatureLiveParams) =>
+      markFeatureLive(params, getAuthenticationOptions()),
+    returnFeatureToDraft: (params: ReturnFeatureToDraftParams) =>
+      returnFeatureToDraft(params, getAuthenticationOptions()),
+    moveFeature: (params: MoveFeatureParams) =>
+      moveFeature(params, getAuthenticationOptions()),
+    addScenario: (params: AddScenarioParams) =>
+      addScenario(params, getAuthenticationOptions()),
+    renameScenario: (params: RenameScenarioParams) =>
+      renameScenario(params, getAuthenticationOptions()),
+    moveScenarioUp: (params: MoveScenarioUpParams) =>
+      moveScenarioUp(params, getAuthenticationOptions()),
+    moveScenarioDown: (params: MoveScenarioDownParams) =>
+      moveScenarioDown(params, getAuthenticationOptions()),
+    duplicateScenario: (params: DuplicateScenarioParams) =>
+      duplicateScenario(params, getAuthenticationOptions()),
+    removeScenario: (params: RemoveScenarioParams) =>
+      removeScenario(params, getAuthenticationOptions()),
+    turnScenarioIntoBackground: (params: TurnScenarioIntoBackgroundParams) =>
+      turnScenarioIntoBackground(params, getAuthenticationOptions()),
+    turnBackgroundIntoScenario: (params: TurnBackgroundIntoScenarioParams) =>
+      turnBackgroundIntoScenario(params, getAuthenticationOptions()),
+    copyBackgroundFromFeature: (params: CopyBackgroundFromFeatureParams) =>
+      copyBackgroundFromFeature(params, getAuthenticationOptions()),
+    tagScenario: (params: TagScenarioParams) =>
+      tagScenario(params, getAuthenticationOptions()),
+    untagScenario: (params: UntagScenarioParams) =>
+      untagScenario(params, getAuthenticationOptions()),
+    fillExamples: (params: FillExamplesParams) =>
+      fillExamples(params, getAuthenticationOptions()),
+    addStepToScenario: (params: AddStepToScenarioParams) =>
+      addStepToScenario(params, getAuthenticationOptions()),
+    moveStepInScenario: (params: MoveStepInScenarioParams) =>
+      moveStepInScenario(params, getAuthenticationOptions()),
+    removeStepFromScenario: (params: RemoveStepFromScenarioParams) =>
+      removeStepFromScenario(params, getAuthenticationOptions()),
+    changeStepAdverb: (params: ChangeStepAdverbParams) =>
+      changeStepAdverb(params, getAuthenticationOptions()),
+    fillInlineParameter: (params: FillInlineParameterParams) =>
+      fillInlineParameter(params, getAuthenticationOptions()),
+    writeMultilineParameter: (params: WriteMultilineParameterParams) =>
+      writeMultilineParameter(params, getAuthenticationOptions()),
+    fillTableParameter: (params: FillTableParameterParams) =>
+      fillTableParameter(params, getAuthenticationOptions()),
+    listProjectFeaturesWithBackground: (params: ListProjectFeaturesWithBackgroundParams) =>
+      listProjectFeaturesWithBackground(params, getAuthenticationOptions()),
+    pullFeatures: (params: PullFeaturesParams) =>
+      pullFeatures(params, getOptionalAuthenticationOptions()),
+    synchronizeIssue: (params: SynchronizeIssueParams) =>
+      synchronizeIssue(params, getAuthenticationOptions()),
+    showFolderFeature,
     addUserToOrganization: (params: AddUserToOrganizationParams) =>
       addUserToOrganization(params, getAuthenticationOptions()),
     addUserToProject: (params: AddUserToProjectParams) =>
