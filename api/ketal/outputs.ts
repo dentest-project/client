@@ -57,6 +57,16 @@ export interface UserListItemOutput {
 
 export type UserListOutput = Array<UserListItemOutput>
 
+export interface FeatureHistoryEntryOutput {
+  id: string
+  event: string
+  details: Record<string, unknown>
+  happenedAt: string
+  author: UserListItemOutput | null
+}
+
+export type FeatureHistoryOutput = Array<FeatureHistoryEntryOutput>
+
 export interface OrganizationOverviewOutput {
   id: string
   name: string

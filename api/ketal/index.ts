@@ -58,6 +58,7 @@ import { createFixture } from './endpoints/createFixture'
 import { reviseFixture } from './endpoints/reviseFixture'
 import { deleteFixture } from './endpoints/deleteFixture'
 import { showFeature } from './endpoints/showFeature'
+import { showFeatureHistory } from './endpoints/showFeatureHistory'
 import { type FollowFeatureHandlers, followFeature } from './followFeature'
 import { renameFeature } from './endpoints/renameFeature'
 import { describeFeature } from './endpoints/describeFeature'
@@ -152,6 +153,7 @@ import type {
   ReviseFixtureParams,
   DeleteFixtureParams,
   ShowFeatureParams,
+  ShowFeatureHistoryParams,
   RenameFeatureParams,
   DescribeFeatureParams,
   TagFeatureParams,
@@ -306,6 +308,8 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
       followFeature(featureId, getAuthorization(), handlers),
     showFeature: (params: ShowFeatureParams) =>
       showFeature(params, getOptionalAuthenticationOptions()),
+    showFeatureHistory: (params: ShowFeatureHistoryParams) =>
+      showFeatureHistory(params, getOptionalAuthenticationOptions()),
     renameFeature: (params: RenameFeatureParams) =>
       renameFeature(params, getAuthenticationOptions()),
     describeFeature: (params: DescribeFeatureParams) =>

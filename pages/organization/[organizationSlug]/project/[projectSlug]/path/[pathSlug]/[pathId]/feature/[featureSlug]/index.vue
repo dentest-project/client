@@ -15,6 +15,7 @@
           <FeatureStatusChip v-else :status="feature.status" />
           <SaveStatusChip v-if="canEdit" :status="saveStatus" />
           <PullFeatureButton v-if="canPull" @click="pullFeatureDialogOpened = true" />
+          <FeatureHistoryButton @click="historyDialogOpened = true" />
           <DeleteButton v-if="canEdit" label="Delete feature" @deleted="onDeleted" />
         </ActionsBar>
         <div>
@@ -52,6 +53,7 @@
     </el-aside>
   </el-container>
   <PullFeatureDialog v-if="canPull" v-model="pullFeatureDialogOpened" :feature-id="feature.id" :project-id="project.id" />
+  <FeatureHistoryDialog v-model="historyDialogOpened" :feature-id="feature.id" :project-id="project.id" />
 </template>
 
 <script setup async lang="ts">
@@ -97,6 +99,7 @@ const title = ref(loaded.feature.title)
 const description = ref(loaded.feature.description)
 const saveStatus = ref(SaveStatus.Saved)
 const pullFeatureDialogOpened = ref(false)
+const historyDialogOpened = ref(false)
 const project = computed(() => folder.value.rootProject)
 
 const show = (shown: FeatureDetailedOutput) => {
