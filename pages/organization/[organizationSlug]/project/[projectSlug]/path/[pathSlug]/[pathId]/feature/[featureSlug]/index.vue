@@ -58,9 +58,10 @@
 import { ElNotification } from 'element-plus'
 import {
   RenameFeatureErrorCode,
+  ShowFeatureErrorCode,
   isKetalJsonRpcError,
 } from '~/api/ketal'
-import type { FeatureDetailedOutput, FolderParentOutput, KetalFolder } from '~/api/ketal'
+import type { FeatureDetailedOutput, FolderParentOutput, KetalFolder, KetalJsonRpcError } from '~/api/ketal'
 import { isAuthenticated } from '~/helpers/auth'
 import { applyTagChanges, createFeatureEditor, featureEditorKey } from '~/helpers/featureEditor'
 import { scenariosOf } from '~/helpers/featureScenarios'
@@ -122,6 +123,13 @@ const editor = createFeatureEditor({
   featureId: () => feature.value.id,
   onStatus: (newStatus) => {
     saveStatus.value = newStatus
+
+    if (newStatus === SaveStatus.Saved && waiting) {
+      const received = waiting
+
+      waiting = null
+      receive(received)
+    }
   },
   onSaved: show,
   onFailed: async (error) => {
@@ -137,6 +145,66 @@ const editor = createFeatureEditor({
 })
 
 provide(featureEditorKey, editor)
+
+let waiting: FeatureDetailedOutput | null = null
+let deleting = false
+let unfollow: (() => void) | null = null
+
+const receive = (received: FeatureDetailedOutput) => {
+  if (saveStatus.value !== SaveStatus.Saved) {
+    waiting = received
+
+    return
+  }
+
+  const typedTitle = title.value !== feature.value.title ? title.value : null
+  const typedDescription =
+    description.value !== feature.value.description ? description.value : null
+
+  show(received)
+
+  if (typedTitle !== null) {
+    title.value = typedTitle
+  }
+
+  if (typedDescription !== null) {
+    description.value = typedDescription
+  }
+}
+
+const onUnfollowed = (error: KetalJsonRpcError) => {
+  if (error.code !== ShowFeatureErrorCode.FeatureNotFound) {
+    ElNotification({
+      title: 'Changes are no longer shown',
+      message: 'Changes made by others to this feature are no longer shown',
+      type: 'warning',
+    })
+
+    return
+  }
+
+  if (deleting) {
+    return
+  }
+
+  ElNotification({
+    title: 'Feature deleted',
+    message: 'This feature has been deleted',
+    type: 'warning',
+  })
+  $router.push($routes.folder(project.value, folder.value))
+}
+
+onMounted(() => {
+  unfollow = $ketal.followFeature(feature.value.id, {
+    onNews: ({ feature: received }) => receive(received),
+    onUnfollowed,
+  })
+})
+
+onBeforeUnmount(() => {
+  unfollow?.()
+})
 
 useHead({
   title: (project.value.organization
@@ -186,6 +254,8 @@ const onStatusChanged = async () => {
 }
 
 const onDeleted = async () => {
+  deleting = true
+
   try {
     await $ketal.deleteFeature({ featureId: feature.value.id })
 
@@ -197,6 +267,7 @@ const onDeleted = async () => {
 
     $router.push($routes.folder(project.value, folder.value))
   } catch (error) {
+    deleting = false
     ElNotification({
       title: 'An error occurred',
       message: 'An error occurred while deleting the feature',

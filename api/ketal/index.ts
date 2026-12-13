@@ -58,6 +58,7 @@ import { createFixture } from './endpoints/createFixture'
 import { reviseFixture } from './endpoints/reviseFixture'
 import { deleteFixture } from './endpoints/deleteFixture'
 import { showFeature } from './endpoints/showFeature'
+import { type FollowFeatureHandlers, followFeature } from './followFeature'
 import { renameFeature } from './endpoints/renameFeature'
 import { describeFeature } from './endpoints/describeFeature'
 import { tagFeature } from './endpoints/tagFeature'
@@ -272,8 +273,7 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
   }
 
   const showFolderFeature = async (
-    params: ShowFolderParams &
-      ShowProjectParams & { featureSlug: string },
+    params: ShowFolderParams & ShowProjectParams & { featureSlug: string },
   ): Promise<{ folder: KetalFolder; feature: FeatureDetailedOutput }> => {
     const folder = await showFolderWithProject(params)
     const summary = folder.features.find(
@@ -293,6 +293,8 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
   }
 
   return {
+    followFeature: (featureId: string, handlers: FollowFeatureHandlers) =>
+      followFeature(featureId, getAuthorization(), handlers),
     showFeature: (params: ShowFeatureParams) =>
       showFeature(params, getOptionalAuthenticationOptions()),
     renameFeature: (params: RenameFeatureParams) =>
@@ -353,8 +355,9 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
       writeMultilineParameter(params, getAuthenticationOptions()),
     fillTableParameter: (params: FillTableParameterParams) =>
       fillTableParameter(params, getAuthenticationOptions()),
-    listProjectFeaturesWithBackground: (params: ListProjectFeaturesWithBackgroundParams) =>
-      listProjectFeaturesWithBackground(params, getAuthenticationOptions()),
+    listProjectFeaturesWithBackground: (
+      params: ListProjectFeaturesWithBackgroundParams,
+    ) => listProjectFeaturesWithBackground(params, getAuthenticationOptions()),
     pullFeatures: (params: PullFeaturesParams) =>
       pullFeatures(params, getOptionalAuthenticationOptions()),
     synchronizeIssue: (params: SynchronizeIssueParams) =>
@@ -495,4 +498,5 @@ export type KetalApi = ReturnType<typeof createKetalApi>
 
 export * from './endpoints'
 export * from './errors'
+export type { FeatureNews, FollowFeatureHandlers } from './followFeature'
 export * from './outputs'

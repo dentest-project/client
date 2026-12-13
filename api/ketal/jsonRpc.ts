@@ -19,6 +19,9 @@ export const setKetalBaseUrl = (value: string) => {
   ketalBaseUrl = value
 }
 
+export const ketalUrlOf = (path: string): string =>
+  `${ketalBaseUrl.replace(/\/rpc\/?$/, '')}${path}`
+
 const createRequestId = (): string => {
   if (
     typeof crypto !== 'undefined' &&

@@ -234,7 +234,7 @@ export type TagListOutput = Array<TagOutput>
 
 export interface StepTableColumn {
   header: string
-  strategy: 'free' | 'choices' | 'fake_data'
+  strategy: 'free' | 'choices' | 'fake_data' | 'row_index'
   choices?: Array<string>
   fakeDataType?:
     | 'first_name'
