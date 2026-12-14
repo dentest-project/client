@@ -99,6 +99,9 @@ import { approveAssistantAuthorizationRequest } from './endpoints/approveAssista
 import { denyAssistantAuthorizationRequest } from './endpoints/denyAssistantAuthorizationRequest'
 import { listMyAssistants } from './endpoints/listMyAssistants'
 import { disconnectAssistant } from './endpoints/disconnectAssistant'
+import { createAccessToken } from './endpoints/createAccessToken'
+import { listMyAccessTokens } from './endpoints/listMyAccessTokens'
+import { revokeAccessToken } from './endpoints/revokeAccessToken'
 import { callKetalBatch } from './jsonRpc'
 import type {
   AddUserToOrganizationParams,
@@ -194,6 +197,8 @@ import type {
   ApproveAssistantAuthorizationRequestParams,
   DenyAssistantAuthorizationRequestParams,
   DisconnectAssistantParams,
+  CreateAccessTokenParams,
+  RevokeAccessTokenParams,
 } from './endpoints'
 import type {
   FeatureDetailedOutput,
@@ -525,6 +530,11 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
     listMyAssistants: () => listMyAssistants(getAuthenticationOptions()),
     disconnectAssistant: (params: DisconnectAssistantParams) =>
       disconnectAssistant(params, getAuthenticationOptions()),
+    createAccessToken: (params: CreateAccessTokenParams) =>
+      createAccessToken(params, getAuthenticationOptions()),
+    listMyAccessTokens: () => listMyAccessTokens(getAuthenticationOptions()),
+    revokeAccessToken: (params: RevokeAccessTokenParams) =>
+      revokeAccessToken(params, getAuthenticationOptions()),
   }
 }
 

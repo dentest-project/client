@@ -570,3 +570,20 @@ export interface AssistantConnectionOutput {
 }
 
 export type AssistantConnectionListOutput = Array<AssistantConnectionOutput>
+
+export type AccessTokenLifetime = '30_days' | '90_days' | '1_year' | 'no_expiry'
+
+export interface AccessTokenOutput {
+  id: string
+  name: string
+  scopes: Array<AssistantScope>
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+}
+
+export type AccessTokenListOutput = Array<AccessTokenOutput>
+
+export interface CreatedAccessTokenOutput extends AccessTokenOutput {
+  token: string
+}
