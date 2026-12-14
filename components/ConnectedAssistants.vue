@@ -1,10 +1,12 @@
 <template>
-  <section class="ConnectedAssistants">
-    <h2>Connected assistants</h2>
-    <p class="ConnectedAssistants-description">
-      These assistants can use Dentest on your behalf. Disconnect one to stop it at once.
+  <AccountSection
+    class="ConnectedAssistants"
+    title="Connected assistants"
+    description="These assistants can use Dentest on your behalf. Disconnect one to stop it at once."
+  >
+    <p v-if="assistants.length === 0" class="ConnectedAssistants-empty">
+      No assistant is connected.
     </p>
-    <el-empty v-if="assistants.length === 0" description="No assistant is connected" />
     <el-table v-else :data="assistants">
       <el-table-column prop="assistantName" label="Assistant" />
       <el-table-column label="Can">
@@ -32,7 +34,7 @@
         </template>
       </el-table-column>
     </el-table>
-  </section>
+  </AccountSection>
 </template>
 
 <script setup lang="ts">
@@ -70,8 +72,13 @@ const onDisconnect = async (
 </script>
 
 <style scoped>
-.ConnectedAssistants {
-  margin-top: 3rem;
+.ConnectedAssistants-empty {
+  color: var(--el-text-color-secondary);
+  margin: 1.25rem 0 0;
+}
+
+.ConnectedAssistants .el-table {
+  margin-top: 1.25rem;
 }
 
 .ConnectedAssistants-scope + .ConnectedAssistants-scope {

@@ -156,6 +156,9 @@ export default defineNuxtConfig({
       ketalUrl,
     },
   },
+  routeRules: {
+    '/update-profile': { redirect: '/account/profile' },
+  },
   hooks: {
     'pages:extend'(pages) {
       pages.push(...projectCompatibilityRoutes)

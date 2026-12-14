@@ -1,22 +1,14 @@
 <template>
-  <section class="AccessTokens" aria-labelledby="access-tokens-title">
-    <div class="AccessTokens-header">
-      <div>
-        <h2 id="access-tokens-title">Access tokens</h2>
-        <p class="AccessTokens-description">
-          An access token lets an agent or a script use Dentest on your behalf, without your
-          password. It can never change your account, your assistants or your access tokens.
-        </p>
-      </div>
-      <el-button
-        v-if="!creating"
-        class="AccessTokens-new"
-        type="primary"
-        @click="onStartCreating"
-      >
+  <AccountSection
+    class="AccessTokens"
+    title="Access tokens"
+    description="An access token lets an agent or a script use Dentest on your behalf, without your password. It can never change your account, your assistants or your access tokens."
+  >
+    <template #action>
+      <el-button v-if="!creating" type="primary" @click="onStartCreating">
         New access token
       </el-button>
-    </div>
+    </template>
 
     <div
       v-if="createdToken"
@@ -133,7 +125,7 @@
       </p>
       <pre class="AccessTokens-example"><code>{{ example }}</code></pre>
     </div>
-  </section>
+  </AccountSection>
 </template>
 
 <script setup lang="ts">
@@ -268,27 +260,6 @@ const onRevoke = async (accessToken: AccessTokenOutput): Promise<void> => {
 </script>
 
 <style scoped>
-.AccessTokens {
-  margin-top: 3rem;
-}
-
-.AccessTokens-header {
-  align-items: flex-start;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
-  justify-content: space-between;
-}
-
-.AccessTokens-description {
-  margin: 0;
-  max-width: 70ch;
-}
-
-.AccessTokens-new {
-  margin-top: 0.5rem;
-}
-
 .AccessTokens-reveal,
 .AccessTokens-form {
   border: 1px solid var(--el-border-color);

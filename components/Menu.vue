@@ -13,7 +13,7 @@
       <a href="https://docs.dentest.tech" target="_blank">Docs</a>
     </el-menu-item>
     <el-menu-item v-if="loggedIn" index="3">
-      <NuxtLink :to="toUpdateProfile">{{ username }}</NuxtLink>
+      <NuxtLink :to="$routes.accountProfile()">{{ username }}</NuxtLink>
     </el-menu-item>
     <el-menu-item v-if="loggedIn" index="4">
       <a class="menu-logout" href="#" @click.prevent="() => signOut({ callbackUrl: '/' })">Log out</a>
@@ -37,8 +37,6 @@ const props = defineProps<{
 const username = computed(() => isAuthenticated(status.value, data.value) ? loggedInUser(data.value).username : '')
 
 const loggedIn = computed(() => isAuthenticated(status.value, data.value))
-
-const toUpdateProfile = computed(() => $routes.updateProfile())
 </script>
 
 <style scoped>

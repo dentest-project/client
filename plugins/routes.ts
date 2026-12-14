@@ -22,6 +22,10 @@ const projectBase = (project: ProjectRoute): string =>
 export default defineNuxtPlugin(() => ({
   provide: {
     'routes': {
+      accountAccessTokens: (): string => '/account/access-tokens',
+      accountAssistants: (): string => '/account/assistants',
+      accountPassword: (): string => '/account/password',
+      accountProfile: (): string => '/account/profile',
       home: (): string => '/',
       login: (): string => '/login',
       organization: (slug: string): string => `/organization/${slug}`,
@@ -74,7 +78,6 @@ export default defineNuxtPlugin(() => ({
           : `/project/${project.slug}/users`
       },
       register: (): string => '/register',
-      resetPassword: (): string => '/reset-password',
-      updateProfile: (): string => '/update-profile'
+      resetPassword: (): string => '/reset-password'
     }
 }}))
