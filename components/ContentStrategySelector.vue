@@ -3,6 +3,7 @@
     <el-option label="Free text" :value="ContentStrategy.Free" />
     <el-option label="Predefined choices" :value="ContentStrategy.Choices" />
     <el-option label="Fake data" :value="ContentStrategy.FakeData" />
+    <el-option label="Fixture element" :value="ContentStrategy.FixtureElement" />
     <el-option v-if="withRowId" label="Row index" :value="ContentStrategy.RowIndex" />
   </el-select>
 </template>

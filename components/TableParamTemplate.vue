@@ -31,6 +31,12 @@
           :model-value="cell.fakeDataType"
           @update:model-value="(newFakeDataType) => onFakeDataTypeUpdated(i, newFakeDataType)"
         />
+        <ContentFixtureElementSelector
+          v-if="cell.strategy === ContentStrategy.FixtureElement"
+          :model-value="cell.fixtureElement"
+          :entities="entities ?? []"
+          @update:model-value="(newFixtureElement) => onFixtureElementUpdated(i, newFixtureElement)"
+        />
       </td>
     </tr>
     </tbody>
@@ -40,11 +46,13 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, Delete } from '@element-plus/icons-vue'
 import ContentFakeDataTypeSelector from '~/components/ContentFakeDataTypeSelector.vue'
-import { FakeDataType, type TableStepParamTemplate } from '~/types'
+import type { DomainEntityOutput } from '~/api/ketal'
+import { FakeDataType, type FixtureElement, type TableStepParamTemplate } from '~/types'
 import { ContentStrategy } from '~/types'
 
 const props = defineProps<{
   modelValue: TableStepParamTemplate
+  entities?: DomainEntityOutput[]
 }>()
 
 const emit = defineEmits(['update:modelValue'])
@@ -66,6 +74,10 @@ const onStrategyUpdated = (x: number, newStrategy: ContentStrategy) => {
     content[x].fakeDataType = FakeDataType.FirstName
   }
 
+  if (newStrategy !== ContentStrategy.FixtureElement) {
+    content[x].fixtureElement = null
+  }
+
   emit('update:modelValue', content)
 }
 
@@ -81,6 +93,14 @@ const onFakeDataTypeUpdated = (x: number, newFakeDataType: FakeDataType) => {
   const content = [...props.modelValue]
 
   content[x].fakeDataType = newFakeDataType
+
+  emit('update:modelValue', content)
+}
+
+const onFixtureElementUpdated = (x: number, newFixtureElement: FixtureElement) => {
+  const content = [...props.modelValue]
+
+  content[x].fixtureElement = newFixtureElement
 
   emit('update:modelValue', content)
 }

@@ -7,7 +7,7 @@ export type FeatureChange = (featureId: string) => Promise<FeatureDetailedOutput
 export interface FeatureEditor {
   featureId: () => string
   apply: (change: FeatureChange) => Promise<void>
-  applyLater: (key: string, change: FeatureChange) => void
+  applyLater: (key: string, change: FeatureChange, delay?: number) => void
 }
 
 interface FeatureEditorOptions {
@@ -76,7 +76,7 @@ export const createFeatureEditor = (options: FeatureEditorOptions): FeatureEdito
     return queue
   }
 
-  const applyLater = (key: string, change: FeatureChange) => {
+  const applyLater = (key: string, change: FeatureChange, delay = TYPING_DELAY) => {
     const timer = timers.get(key)
 
     if (timer) {
@@ -86,7 +86,7 @@ export const createFeatureEditor = (options: FeatureEditorOptions): FeatureEdito
     timers.set(key, setTimeout(() => {
       timers.delete(key)
       apply(change)
-    }, TYPING_DELAY))
+    }, delay))
     options.onStatus(SaveStatus.NotSaved)
   }
 

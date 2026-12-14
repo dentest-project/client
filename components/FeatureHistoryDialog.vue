@@ -51,12 +51,13 @@ const formatted = (happenedAt: string) =>
 const loadHistory = async () => {
   loading.value = true
   try {
-    const [history, tags, steps] = await Promise.all([
+    const [history, tags, steps, fixtures] = await Promise.all([
       $ketal.showFeatureHistory({ featureId: props.featureId }),
       $ketal.listProjectTags({ projectId: props.projectId }),
       $ketal.listProjectSteps({ projectId: props.projectId }).catch(() => []),
+      $ketal.listProjectFixtures({ projectId: props.projectId }).catch(() => []),
     ])
-    lines.value = featureHistoryLinesOf(history, tags, steps)
+    lines.value = featureHistoryLinesOf(history, tags, steps, fixtures)
   } catch {
     ElNotification({
       title: 'Failed to load the history',

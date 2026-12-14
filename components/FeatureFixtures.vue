@@ -1,0 +1,241 @@
+<template>
+  <component
+    :is="embedded ? 'div' : 'section'"
+    v-if="embedded ? (tables.length > 0 || editing) : (canWrite || tables.length > 0)"
+    :class="['FeatureFixtures', embedded ? 'FeatureFixtures--embedded' : 'FeatureFixtures--alone']"
+    :aria-label="embedded ? undefined : 'Background'"
+  >
+    <BackgroundChip v-if="!embedded" class="FeatureFixtures-chip" />
+    <div v-for="(table, i) in tables" :key="table.entity.id" class="FeatureFixtures-group">
+      <p class="FeatureFixtures-sentence">
+        <span class="FeatureFixtures-adverb">{{ i === 0 ? 'Given' : 'And' }}</span> {{ table.sentence }}
+      </p>
+      <div class="FeatureFixtures-scroll" tabindex="0" role="region" :aria-label="`${table.entity.name} fixtures used`">
+        <table class="FeatureFixtures-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ table.entity.name }}</th>
+              <th v-for="column in table.columns" :key="column.id" scope="col">{{ column.name }}</th>
+              <th v-if="editing" class="FeatureFixtures-actions" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="fixture in table.fixtures" :key="fixture.id">
+              <th scope="row">
+                <NuxtLink :to="$routes.projectFixture(project, fixture.id)" class="FeatureFixtures-fixture" @click.stop>{{ fixture.name }}</NuxtLink>
+              </th>
+              <td v-for="(value, j) in fixture.values" :key="table.columns[j]?.id ?? j" :title="value || undefined">
+                <span v-if="value">{{ value }}</span>
+                <span v-else class="FeatureFixtures-none">—</span>
+              </td>
+              <td v-if="editing" class="FeatureFixtures-actions">
+                <el-button
+                  size="small"
+                  text
+                  :title="`Stop using ${fixture.name}`"
+                  :aria-label="`Stop using ${fixture.name}`"
+                  @click.stop="onStop(fixture.id)"
+                >
+                  <el-icon><Close /></el-icon>
+                </el-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div v-if="editing" class="FeatureFixtures-use" @click.stop>
+      <el-select
+        v-if="available.length > 0"
+        class="FeatureFixtures-add"
+        :model-value="null"
+        placeholder="Use a fixture"
+        aria-label="Use a fixture"
+        size="small"
+        filterable
+        @update:model-value="onUse"
+      >
+        <template #prefix><el-icon><Plus /></el-icon></template>
+        <el-option-group v-for="group in available" :key="group.entity.id" :label="group.entity.name">
+          <el-option v-for="fixture in group.fixtures" :key="fixture.id" :label="fixture.name" :value="fixture.id" />
+        </el-option-group>
+      </el-select>
+      <p v-if="tables.length === 0" class="FeatureFixtures-description">
+        <template v-if="available.length > 0">
+          Fixtures of the domain model open the background: every scenario starts with them.
+        </template>
+        <template v-else>
+          This project has no fixture yet.
+          <NuxtLink :to="$routes.projectFixtures(project)">Create fixtures in the domain model</NuxtLink>
+          to open the background with them.
+        </template>
+      </p>
+    </div>
+  </component>
+</template>
+
+<script setup lang="ts">
+import { Close, Plus } from '@element-plus/icons-vue'
+import type { FeatureFixtureTableOutput, KetalProject } from '~/api/ketal'
+import { useFeatureEditor } from '~/helpers/featureEditor'
+import { useFeatureFixtures } from '~/helpers/featureFixtures'
+
+const props = withDefaults(defineProps<{
+  tables: FeatureFixtureTableOutput[]
+  project: KetalProject
+  canWrite: boolean
+  embedded?: boolean
+  editing?: boolean
+}>(), {
+  embedded: false,
+  editing: undefined,
+})
+
+const editing = computed(() => props.canWrite && (props.editing ?? true))
+
+const { $ketal, $routes } = useNuxtApp()
+const editor = useFeatureEditor()
+const featureFixtures = useFeatureFixtures()
+
+const available = computed(() => {
+  const fixtures = (featureFixtures?.fixtures.value ?? [])
+    .filter((fixture) => !featureFixtures?.usedIds.value.has(fixture.id))
+
+  return (featureFixtures?.entities.value ?? [])
+    .map((entity) => ({
+      entity,
+      fixtures: fixtures
+        .filter((fixture) => fixture.entity.id === entity.id)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }))
+    .filter((group) => group.fixtures.length > 0)
+})
+
+const onUse = (fixtureId: string) => {
+  editor.apply((featureId) => $ketal.useFixtureInFeature({ featureId, fixtureId }))
+}
+
+const onStop = (fixtureId: string) => {
+  editor.apply((featureId) => $ketal.stopUsingFixtureInFeature({ featureId, fixtureId }))
+}
+</script>
+
+<style scoped>
+.FeatureFixtures {
+  min-width: 0;
+}
+
+.FeatureFixtures--alone {
+  background-color: rgba(128, 128, 128, 0.2);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 1rem;
+  margin: 0 0 20px;
+  padding: 20px;
+}
+
+.FeatureFixtures--embedded {
+  margin: 0 0.7rem 1rem;
+}
+
+.FeatureFixtures-chip + .FeatureFixtures-use {
+  margin-top: 1rem;
+}
+
+.FeatureFixtures-use {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.FeatureFixtures-description {
+  color: var(--el-text-color-secondary);
+  flex: 1;
+  font-size: 0.875rem;
+  margin: 0;
+  min-width: 14rem;
+}
+
+.FeatureFixtures-add {
+  width: 12rem;
+}
+
+.FeatureFixtures-group {
+  margin-top: 0.7rem;
+}
+
+.FeatureFixtures-scroll {
+  background-color: var(--el-bg-color);
+}
+
+.FeatureFixtures-sentence {
+  margin: 0 0 0.5rem;
+}
+
+.FeatureFixtures-adverb {
+  font-weight: bold;
+}
+
+.FeatureFixtures-scroll {
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--el-border-radius-base);
+  overflow-x: auto;
+}
+
+.FeatureFixtures-scroll:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
+.FeatureFixtures-table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 100%;
+}
+
+.FeatureFixtures-table th,
+.FeatureFixtures-table td {
+  max-width: 18rem;
+  overflow: hidden;
+  padding: 0.5rem 1rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.FeatureFixtures-table thead th {
+  background: var(--el-fill-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.FeatureFixtures-table tbody tr + tr > * {
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.FeatureFixtures-table .FeatureFixtures-actions {
+  padding: 0 0.5rem;
+  text-align: right;
+  width: 2.5rem;
+}
+
+.FeatureFixtures-fixture {
+  color: var(--el-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.FeatureFixtures-fixture:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.FeatureFixtures-none {
+  color: var(--el-text-color-placeholder);
+}
+
+</style>

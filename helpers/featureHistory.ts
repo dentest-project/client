@@ -1,6 +1,7 @@
 import type {
   FeatureHistoryEntryOutput,
   FeatureHistoryOutput,
+  DomainFixtureOutput,
   StepOutput,
   TagOutput,
 } from '~/api/ketal'
@@ -113,6 +114,7 @@ export const featureHistoryLinesOf = (
   history: FeatureHistoryOutput,
   tags: TagOutput[],
   librarySteps: StepOutput[],
+  fixtures: DomainFixtureOutput[] = [],
 ): FeatureHistoryLine[] => {
   const scenarioTitles = new Map<string, string>()
   const scenarioStepIds = new Map<string, string[]>()
@@ -122,6 +124,22 @@ export const featureHistoryLinesOf = (
     const tag = tags.find(({ id }) => id === textOf(details, 'tagId'))
 
     return tag ? `the tag ${quoted(tag.name)}` : 'a tag'
+  }
+  const fixtureNamed = (fixtureId: string) => {
+    const fixture = fixtures.find(({ id }) => id === fixtureId)
+
+    return fixture ? `the fixture ${quoted(fixture.name)}` : 'a fixture'
+  }
+  const fixturesShownIn = (details: Details) => {
+    const names = [
+      ...new Set(
+        listOf<{ fixtureId: string }>(details, 'fixtureCells').map(
+          ({ fixtureId }) => fixtureNamed(fixtureId),
+        ),
+      ),
+    ]
+
+    return names.length > 0 ? `, showing ${names.join(' and ')}` : ''
   }
   const scenarioNamed = (scenarioId: string) => {
     const title = scenarioTitles.get(scenarioId)
@@ -348,18 +366,26 @@ export const featureHistoryLinesOf = (
         step.adverb = textOf(details, 'adverb')
         return `changed ${before} to ${quoted(sentenceOf(step))}`
       }
+      case 'UseFixtureInFeature':
+        return `made the feature use ${fixtureNamed(textOf(details, 'fixtureId'))}`
+      case 'StopUsingFixtureInFeature':
+        return `stopped using ${fixtureNamed(textOf(details, 'fixtureId'))} in the feature`
       case 'FillInlineParameter': {
         const scenarioStepId = textOf(details, 'scenarioStepId')
         const step = stepsInScenarios.get(scenarioStepId)
         const content = textOf(details, 'content')
+        const fixtureId = textOf(details, 'fixtureId')
+        const filling = fixtureId
+          ? `${fixtureNamed(fixtureId)} (${quoted(content)})`
+          : quoted(content)
         if (!step) {
-          return `filled a parameter with ${quoted(content)}`
+          return `filled a parameter with ${filling}`
         }
         const stepPartId = textOf(details, 'stepPartId')
         const previous = step.inline.get(stepPartId) ?? ''
         const parameter = parameterNamed(step, stepPartId)
         step.inline.set(stepPartId, content)
-        return `changed ${parameter} from ${quoted(previous)} to ${quoted(content)}, in ${stepWithScenario(scenarioStepId)}`
+        return `changed ${parameter} from ${quoted(previous)} to ${filling}, in ${stepWithScenario(scenarioStepId)}`
       }
       case 'WriteMultilineParameter': {
         const scenarioStepId = textOf(details, 'scenarioStepId')
@@ -379,8 +405,8 @@ export const featureHistoryLinesOf = (
           step.table = content
         }
         return changes
-          ? `filled the table of ${stepWithScenario(scenarioStepId)}: ${changes}`
-          : `filled the table of ${stepWithScenario(scenarioStepId)}`
+          ? `filled the table of ${stepWithScenario(scenarioStepId)}${fixturesShownIn(details)}: ${changes}`
+          : `filled the table of ${stepWithScenario(scenarioStepId)}${fixturesShownIn(details)}`
       }
       default:
         return inWords(event)

@@ -87,6 +87,8 @@ import { moveStepInScenario } from './endpoints/moveStepInScenario'
 import { removeStepFromScenario } from './endpoints/removeStepFromScenario'
 import { changeStepAdverb } from './endpoints/changeStepAdverb'
 import { fillInlineParameter } from './endpoints/fillInlineParameter'
+import { useFixtureInFeature } from './endpoints/useFixtureInFeature'
+import { stopUsingFixtureInFeature } from './endpoints/stopUsingFixtureInFeature'
 import { writeMultilineParameter } from './endpoints/writeMultilineParameter'
 import { fillTableParameter } from './endpoints/fillTableParameter'
 import { listProjectFeaturesWithBackground } from './endpoints/listProjectFeaturesWithBackground'
@@ -181,6 +183,8 @@ import type {
   RemoveStepFromScenarioParams,
   ChangeStepAdverbParams,
   FillInlineParameterParams,
+  UseFixtureInFeatureParams,
+  StopUsingFixtureInFeatureParams,
   WriteMultilineParameterParams,
   FillTableParameterParams,
   ListProjectFeaturesWithBackgroundParams,
@@ -362,6 +366,10 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
       removeStepFromScenario(params, getAuthenticationOptions()),
     changeStepAdverb: (params: ChangeStepAdverbParams) =>
       changeStepAdverb(params, getAuthenticationOptions()),
+    useFixtureInFeature: (params: UseFixtureInFeatureParams) =>
+      useFixtureInFeature(params, getAuthenticationOptions()),
+    stopUsingFixtureInFeature: (params: StopUsingFixtureInFeatureParams) =>
+      stopUsingFixtureInFeature(params, getAuthenticationOptions()),
     fillInlineParameter: (params: FillInlineParameterParams) =>
       fillInlineParameter(params, getAuthenticationOptions()),
     writeMultilineParameter: (params: WriteMultilineParameterParams) =>

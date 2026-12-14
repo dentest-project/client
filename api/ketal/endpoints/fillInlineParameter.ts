@@ -6,7 +6,8 @@ export interface FillInlineParameterParams {
   featureId: string
   scenarioStepId: string
   stepPartId: string
-  content: string
+  content?: string
+  fixtureId?: string | null
 }
 
 export interface FillInlineParameterOptions extends CallKetalMethodOptions {
@@ -23,6 +24,8 @@ export enum FillInlineParameterErrorCode {
   FeatureNotDraft = 20049,
   ScenarioStepNotFound = 20058,
   StepParameterNotFound = 20059,
+  FixtureNotUsedInFeature = 20092,
+  FixtureNotSuitedToParameter = 20094,
   GatewayError = 20002,
   UnexpectedError = 20009,
 }

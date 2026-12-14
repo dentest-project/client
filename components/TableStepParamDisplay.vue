@@ -8,12 +8,17 @@
     </tr>
     </thead>
     <tbody>
-    <tr v-for="row in (param.headerRow ? param.content.slice(1) : param.content)">
+    <tr v-for="(row, rowIndex) in (param.headerRow ? param.content.slice(1) : param.content)" :key="rowIndex">
       <th v-if="param.headerColumn">
         {{ row[0] }}
       </th>
-      <td v-for="cell in (param.headerColumn ? row.slice(1) : row)">
-        {{ cell }}
+      <td v-for="(cell, columnIndex) in (param.headerColumn ? row.slice(1) : row)" :key="columnIndex">
+        <FixtureValueDisplay
+          v-if="fixtureNameAt(rowIndex, columnIndex)"
+          :name="fixtureNameAt(rowIndex, columnIndex)!"
+          :value="cell"
+        />
+        <template v-else>{{ cell }}</template>
       </td>
     </tr>
     </tbody>
@@ -21,11 +26,22 @@
 </template>
 
 <script setup lang="ts">
+import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import type { TableStepParam } from '~/types'
 
-defineProps<{
+const props = defineProps<{
   param: TableStepParam
 }>()
+
+const featureFixtures = useFeatureFixtures()
+
+const fixtureNameAt = (bodyRow: number, bodyColumn: number): string | null => {
+  const row = bodyRow + (props.param.headerRow ? 1 : 0)
+  const column = bodyColumn + (props.param.headerColumn ? 1 : 0)
+  const linked = (props.param.fixtureCells ?? []).find((cell) => cell.row === row && cell.column === column)
+
+  return linked ? featureFixtures?.nameOf(linked.fixtureId) ?? 'Fixture' : null
+}
 </script>
 
 <style scoped>

@@ -23,6 +23,14 @@
           <el-select v-if="getColumnStrategy(j)?.strategy === ContentStrategy.Choices" size="small" :model-value="cell" @update:model-value="(newValue) => onCellUpdated(i, j, newValue, Delay.Instantly)">
             <el-option v-for="choice in getSortedChoices(j)" :value="choice" :label="choice" />
           </el-select>
+          <FixtureElementInput
+            v-else-if="getColumnStrategy(j)?.strategy === ContentStrategy.FixtureElement"
+            :content="cell"
+            :fixture-id="fixtureIdAt(i, j)"
+            :element="getColumnStrategy(j)?.fixtureElement"
+            @typed="(newValue) => onCellUpdated(i, j, newValue, Delay.Delayed)"
+            @picked="(choice) => onFixturePicked(i, j, choice)"
+          />
           <el-input v-else :model-value="cell" size="small" @update:model-value="(newValue) => onCellUpdated(i, j, newValue, Delay.Delayed)" />
         </td>
         <td class="TableForm-settingsColumn">
@@ -44,13 +52,15 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CollectionTag, Delete } from '@element-plus/icons-vue'
 import { clone } from 'remeda'
 import { fake } from '~/helpers/fake'
-import { ContentStrategy, Delay, FakeDataType } from '~/types'
+import type { FixtureChoice } from '~/helpers/featureFixtures'
+import { ContentStrategy, Delay, FakeDataType, type FixtureCell, type FixtureElement } from '~/types'
 
 type CellStrategy = {
   header: string
   strategy: ContentStrategy
   choices?: string[]
   fakeDataType?: FakeDataType
+  fixtureElement?: FixtureElement | null
 }
 
 const props = defineProps<{
@@ -63,6 +73,7 @@ const props = defineProps<{
     headerColumn: boolean
     headerRow: boolean
     content: string[][]
+    fixtureCells?: FixtureCell[]
   }
 }>()
 
@@ -80,12 +91,55 @@ const getSortedChoices = (columnId: number) => {
   return sortChoices(getColumnStrategy(columnId)?.choices)
 }
 
+const fixtureCells = computed(() => props.modelValue.fixtureCells ?? [])
+
+const fixtureIdAt = (y: number, x: number) =>
+  fixtureCells.value.find((cell) => cell.row === y && cell.column === x)?.fixtureId ?? null
+
+const fixtureCellsExcept = (y: number, x: number) =>
+  fixtureCells.value.filter((cell) => cell.row !== y || cell.column !== x)
+
+const fixtureCellsMoved = (move: (cell: FixtureCell) => FixtureCell | null) =>
+  fixtureCells.value.map(move).filter((cell): cell is FixtureCell => cell !== null)
+
+const rowsMovedFrom = (rowId: number, by: number) => fixtureCellsMoved((cell) => {
+  if (by < 0 && cell.row === rowId) {
+    return null
+  }
+
+  return cell.row >= rowId ? { ...cell, row: cell.row + by } : cell
+})
+
+const columnsMovedFrom = (columnId: number, by: number) => fixtureCellsMoved((cell) => {
+  if (by < 0 && cell.column === columnId) {
+    return null
+  }
+
+  return cell.column >= columnId ? { ...cell, column: cell.column + by } : cell
+})
+
 const onCellUpdated = (y: number, x: number, newContent: string, delay: Delay) => {
   const content = [...props.modelValue.content]
 
   content[y][x] = newContent
 
-  emit('update:modelValue', { ...props.modelValue, content }, delay)
+  emit('update:modelValue', { ...props.modelValue, content, fixtureCells: fixtureCellsExcept(y, x) }, delay)
+}
+
+const onFixturePicked = (y: number, x: number, choice: FixtureChoice) => {
+  const content = [...props.modelValue.content]
+
+  content[y][x] = choice.value
+
+  emit(
+    'update:modelValue',
+    {
+      ...props.modelValue,
+      content,
+      fixtureCells: [...fixtureCellsExcept(y, x), { row: y, column: x, fixtureId: choice.id }]
+    },
+    Delay.Instantly
+  )
 }
 
 const onDeleteColumn = (columnId: number) => {
@@ -100,7 +154,7 @@ const onDeleteColumn = (columnId: number) => {
     headers.splice(columnId, 1)
   }
 
-  emit('update:modelValue', { ...props.modelValue, content }, Delay.Delayed, headers)
+  emit('update:modelValue', { ...props.modelValue, content, fixtureCells: columnsMovedFrom(columnId, -1) }, Delay.Delayed, headers)
 }
 
 
@@ -109,7 +163,7 @@ const onDeleteRow = (rowId: number) => {
 
   content.splice(rowId, 1)
 
-  emit('update:modelValue', { ...props.modelValue, content }, Delay.Delayed)
+  emit('update:modelValue', { ...props.modelValue, content, fixtureCells: rowsMovedFrom(rowId, -1) }, Delay.Delayed)
 }
 
 
@@ -118,7 +172,7 @@ const onInsertColumnAfter = (columnId: number) => {
 
   content.forEach((r) => r.splice(columnId + 1, 0, ''))
 
-  emit('update:modelValue', { ...props.modelValue, content }, Delay.Delayed)
+  emit('update:modelValue', { ...props.modelValue, content, fixtureCells: columnsMovedFrom(columnId + 1, 1) }, Delay.Delayed)
 }
 
 const onInsertColumnBefore = (columnId: number) => {
@@ -126,7 +180,7 @@ const onInsertColumnBefore = (columnId: number) => {
 
   content.forEach((r) => r.splice(columnId, 0, ''))
 
-  emit('update:modelValue', { ...props.modelValue, content }, Delay.Delayed)
+  emit('update:modelValue', { ...props.modelValue, content, fixtureCells: columnsMovedFrom(columnId, 1) }, Delay.Delayed)
 }
 
 const getColumnStrategy = (columnId: number) => {
@@ -201,7 +255,8 @@ const onInsertRowAfter = (rowId: number) => {
     'update:modelValue',
     {
       ...props.modelValue,
-      content: reorderRowIndexColumns(content)
+      content: reorderRowIndexColumns(content),
+      fixtureCells: rowsMovedFrom(rowId + 1, 1)
     },
     Delay.Delayed
   )
@@ -216,7 +271,8 @@ const onInsertRowBefore = (rowId: number) => {
     'update:modelValue',
     {
       ...props.modelValue,
-      content: reorderRowIndexColumns(content)
+      content: reorderRowIndexColumns(content),
+      fixtureCells: rowsMovedFrom(rowId, 1)
     },
     Delay.Delayed
   )

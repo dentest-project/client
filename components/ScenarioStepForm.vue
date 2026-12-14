@@ -37,7 +37,7 @@
       />
       <TableForm
         v-else-if="tableParam"
-        :model-value="scenarioStep.step?.extraParamTemplate ? { ...tableParam, content: tableParam.content.slice(1) } : tableParam"
+        :model-value="tableFormValue"
         :creatable-columns="!scenarioStep.step?.extraParamTemplate"
         :deletable-columns="true"
         :headers="headers"
@@ -65,9 +65,11 @@
 import { Delete, Sort } from '@element-plus/icons-vue'
 import { fake } from '~/helpers/fake'
 import { useFeatureEditor } from '~/helpers/featureEditor'
+import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import {
   ContentStrategy,
   Delay,
+  type FixtureCell,
   type InlineStepParam,
   isInlineStepParam,
   type MultilineStepParam,
@@ -88,6 +90,7 @@ const emit = defineEmits(['delete'])
 
 const { $ketal } = useNuxtApp()
 const editor = useFeatureEditor()
+const featureFixtures = useFeatureFixtures()
 const scenarioStepId = () => props.scenarioStep.id
 
 const onAdverbUpdate = (adverb: StepAdverb) => {
@@ -97,13 +100,22 @@ const onAdverbUpdate = (adverb: StepAdverb) => {
 const onInlineParamUpdated = (paramIndex: number, newValue: InlineStepParam) => {
   const param = props.scenarioStep.params[paramIndex] as InlineStepParam
 
+  const fixtureId = newValue.fixtureId ?? null
+
   param.content = newValue.content
-  editor.applyLater(`inline-${scenarioStepId()}-${param.stepPart.id}`, (featureId) => $ketal.fillInlineParameter({
-    featureId,
-    scenarioStepId: scenarioStepId(),
-    stepPartId: param.stepPart.id,
-    content: newValue.content,
-  }))
+  param.fixtureId = fixtureId
+  editor.applyLater(`inline-${scenarioStepId()}-${param.stepPart.id}`, async (featureId) => {
+    if (fixtureId) {
+      await featureFixtures?.use(featureId, [fixtureId])
+    }
+
+    return $ketal.fillInlineParameter({
+      featureId,
+      scenarioStepId: scenarioStepId(),
+      stepPartId: param.stepPart.id,
+      ...(fixtureId ? { fixtureId } : { content: newValue.content }),
+    })
+  }, fixtureId ? 0 : undefined)
 }
 
 const onMultilineParamUpdate = (newValue: string) => {
@@ -118,22 +130,28 @@ const onMultilineParamUpdate = (newValue: string) => {
 }
 
 const fillTable = (table: TableStepParam, delay: Delay) => {
-  const change = (featureId: string) => $ketal.fillTableParameter({
-    featureId,
-    scenarioStepId: scenarioStepId(),
-    content: table.content,
-    headerRow: table.headerRow,
-    headerColumn: table.headerColumn,
-  })
+  const fixtureCells = table.fixtureCells ?? []
+  const change = async (featureId: string) => {
+    await featureFixtures?.use(featureId, fixtureCells.map((cell) => cell.fixtureId))
+
+    return $ketal.fillTableParameter({
+      featureId,
+      scenarioStepId: scenarioStepId(),
+      content: table.content,
+      headerRow: table.headerRow,
+      headerColumn: table.headerColumn,
+      fixtureCells,
+    })
+  }
 
   if (delay === Delay.Delayed) {
     editor.applyLater(`table-${scenarioStepId()}`, change)
   } else {
-    editor.apply(change)
+    editor.applyLater(`table-${scenarioStepId()}`, change, 0)
   }
 }
 
-const onTableParamUpdate = (newValue: TableParamOptions & { content: string[][] }, delay: Delay, newHeaders?: string[]) => {
+const onTableParamUpdate = (newValue: TableParamOptions & { content: string[][], fixtureCells?: FixtureCell[] }, delay: Delay, newHeaders?: string[]) => {
   const params = [...props.scenarioStep.params]
   const updatedParamIndex = props.scenarioStep.params.findIndex((param) => !isInlineStepParam(param))
 
@@ -147,7 +165,8 @@ const onTableParamUpdate = (newValue: TableParamOptions & { content: string[][] 
       content: [
         firstRow,
         ...newValue.content
-      ]
+      ],
+      fixtureCells: (newValue.fixtureCells ?? []).map((cell) => ({ ...cell, row: cell.row + 1 }))
     }
   } else {
     params[updatedParamIndex] = {
@@ -166,8 +185,17 @@ const addMissingColumnsFromStepDataTemplate = () => {
   const template = props.scenarioStep.step?.extraParamTemplate as TableStepParamTemplate
   const presentColumns = (props.scenarioStep.params[updatedParamIndex] as TableStepParam).content[0]
 
+  const missingColumnIds = template
+    .map((column, columnId) => ({ column, columnId }))
+    .filter(({ column }) => !presentColumns.includes(column.header))
+    .map(({ columnId }) => columnId)
+
   params[updatedParamIndex] = {
     ...params[updatedParamIndex] as TableStepParam,
+    fixtureCells: ((params[updatedParamIndex] as TableStepParam).fixtureCells ?? []).map((cell) => ({
+      ...cell,
+      column: missingColumnIds.reduce((column, columnId) => columnId <= column ? column + 1 : column, cell.column)
+    })),
     content: params[updatedParamIndex].content.map((row, i) => {
       const newRow = [...row]
 
@@ -245,8 +273,23 @@ const cellStrategies = computed(() => props.scenarioStep.step?.extraParamTemplat
   header: col.header,
   choices: col.choices,
   fakeDataType: col.fakeDataType,
+  fixtureElement: col.fixtureElement,
   strategy: col.strategy
 })))
+
+const tableFormValue = computed(() => {
+  if (!tableParam.value || !props.scenarioStep.step?.extraParamTemplate) {
+    return tableParam.value
+  }
+
+  return {
+    ...tableParam.value,
+    content: tableParam.value.content.slice(1),
+    fixtureCells: (tableParam.value.fixtureCells ?? [])
+      .filter((cell) => cell.row > 0)
+      .map((cell) => ({ ...cell, row: cell.row - 1 }))
+  }
+})
 
 const headers = computed(() => props.scenarioStep.step?.extraParamTemplate ? (props.scenarioStep.params.find((param) => !isInlineStepParam(param)) as TableStepParam).content[0] : undefined)
 </script>

@@ -41,6 +41,12 @@
             @submit="onDescriptionSubmitted"
           />
         </Panel>
+        <FeatureFixtures
+          v-if="!hasBackground"
+          :tables="feature.fixtureTables"
+          :project="project"
+          :can-write="canEdit"
+        />
         <ScenarioList
           :scenarios="scenarios"
           :project="project"
@@ -63,9 +69,17 @@ import {
   ShowFeatureErrorCode,
   isKetalJsonRpcError,
 } from '~/api/ketal'
-import type { FeatureDetailedOutput, FolderParentOutput, KetalFolder, KetalJsonRpcError } from '~/api/ketal'
+import type {
+  DomainEntityOutput,
+  DomainFixtureOutput,
+  FeatureDetailedOutput,
+  FolderParentOutput,
+  KetalFolder,
+  KetalJsonRpcError,
+} from '~/api/ketal'
 import { isAuthenticated } from '~/helpers/auth'
 import { applyTagChanges, createFeatureEditor, featureEditorKey } from '~/helpers/featureEditor'
+import { createFeatureFixtures, featureFixturesKey } from '~/helpers/featureFixtures'
 import { scenariosOf } from '~/helpers/featureScenarios'
 import {
   type BreadcrumbItems,
@@ -73,6 +87,7 @@ import {
   IssueTracker,
   Mode,
   SaveStatus,
+  ScenarioType,
   type Tag
 } from '~/types'
 
@@ -95,6 +110,7 @@ const loaded = await loadFeature()
 const folder = ref<KetalFolder>(loaded.folder)
 const feature = ref<FeatureDetailedOutput>(loaded.feature)
 const scenarios = ref(scenariosOf(loaded.feature))
+const hasBackground = computed(() => scenarios.value.some((scenario) => scenario.type === ScenarioType.Background))
 const title = ref(loaded.feature.title)
 const description = ref(loaded.feature.description)
 const saveStatus = ref(SaveStatus.Saved)
@@ -149,6 +165,31 @@ const editor = createFeatureEditor({
 
 provide(featureEditorKey, editor)
 
+const domainEntities = ref<DomainEntityOutput[]>([])
+const domainFixtures = ref<DomainFixtureOutput[]>([])
+
+const loadDomain = async () => {
+  try {
+    const [entities, fixtures] = await Promise.all([
+      $ketal.showProjectDomainModel({ projectId: project.value.id }),
+      $ketal.listProjectFixtures({ projectId: project.value.id }),
+    ])
+
+    domainEntities.value = entities
+    domainFixtures.value = fixtures
+  } catch {
+    domainEntities.value = []
+    domainFixtures.value = []
+  }
+}
+
+provide(featureFixturesKey, createFeatureFixtures({
+  feature,
+  entities: domainEntities,
+  fixtures: domainFixtures,
+  useFixture: (featureId, fixtureId) => $ketal.useFixtureInFeature({ featureId, fixtureId }),
+}))
+
 let waiting: FeatureDetailedOutput | null = null
 let deleting = false
 let unfollow: (() => void) | null = null
@@ -199,6 +240,8 @@ const onUnfollowed = (error: KetalJsonRpcError) => {
 }
 
 onMounted(() => {
+  loadDomain()
+  window.addEventListener('focus', loadDomain)
   unfollow = $ketal.followFeature(feature.value.id, {
     onNews: ({ feature: received }) => receive(received),
     onUnfollowed,
@@ -206,6 +249,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('focus', loadDomain)
   unfollow?.()
 })
 

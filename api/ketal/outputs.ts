@@ -182,6 +182,26 @@ export interface FeatureDetailedOutput {
   tags: Array<TagOutput>
   issues: Array<FeatureIssueOutput>
   scenarios: Array<ScenarioOutput>
+  fixtureTables: Array<FeatureFixtureTableOutput>
+}
+
+export interface FeatureFixtureTableOutput {
+  entity: DomainEntitySummaryOutput
+  sentence: string
+  columns: Array<{ id: string; name: string }>
+  fixtures: Array<{ id: string; name: string; values: Array<string> }>
+}
+
+export interface FixtureElement {
+  entityId: string
+  memberId: string
+  targetPropertyId?: string | null
+}
+
+export interface FixtureCell {
+  row: number
+  column: number
+  fixtureId: string
 }
 
 export interface FeatureIssueOutput {
@@ -207,7 +227,13 @@ export interface ScenarioStepOutput {
 }
 
 export type StepParameterOutput =
-  | { type: 'inline'; id: string; content: string; stepPart: { id: string } }
+  | {
+      type: 'inline'
+      id: string
+      content: string
+      stepPart: { id: string }
+      fixtureId?: string | null
+    }
   | { type: 'multiline'; id: string; content: string }
   | {
       type: 'table'
@@ -215,6 +241,7 @@ export type StepParameterOutput =
       content: Array<Array<string>>
       headerRow: boolean
       headerColumn: boolean
+      fixtureCells?: Array<FixtureCell>
     }
 
 export interface ExampleOutput {
@@ -244,8 +271,9 @@ export type TagListOutput = Array<TagOutput>
 
 export interface StepTableColumn {
   header: string
-  strategy: 'free' | 'choices' | 'fake_data' | 'row_index'
+  strategy: 'free' | 'choices' | 'fake_data' | 'row_index' | 'fixture_element'
   choices?: Array<string>
+  fixtureElement?: FixtureElement | null
   fakeDataType?:
     | 'first_name'
     | 'last_name'
@@ -268,8 +296,9 @@ export interface StepPartInput {
   id?: string | null
   type: 'sentence' | 'param'
   content: string
-  strategy?: 'free' | 'choices' | 'fake_data' | null
+  strategy?: 'free' | 'choices' | 'fake_data' | 'fixture_element' | null
   choices?: Array<string> | null
+  fixtureElement?: FixtureElement | null
   fakeDataType?:
     | 'first_name'
     | 'last_name'
@@ -294,8 +323,9 @@ export interface StepPartOutput {
   type: 'sentence' | 'param'
   content: string
   priority: number
-  strategy: 'free' | 'choices' | 'fake_data' | null
+  strategy: 'free' | 'choices' | 'fake_data' | 'fixture_element' | null
   choices: Array<string> | null
+  fixtureElement?: FixtureElement | null
   fakeDataType:
     | 'first_name'
     | 'last_name'

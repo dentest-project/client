@@ -8,6 +8,7 @@ const toStepPartInput = (part: StepPart, keepId: boolean): StepPartInput => ({
   strategy: part.strategy ?? null,
   choices: part.choices ?? null,
   fakeDataType: part.fakeDataType ?? null,
+  fixtureElement: part.strategy === 'fixture_element' ? part.fixtureElement ?? null : null,
 })
 
 const toStepTableColumns = (
@@ -19,6 +20,9 @@ const toStepTableColumns = (
         strategy: column.strategy,
         ...(column.choices ? { choices: column.choices } : {}),
         ...(column.fakeDataType ? { fakeDataType: column.fakeDataType } : {}),
+        ...(column.strategy === 'fixture_element' && column.fixtureElement
+          ? { fixtureElement: column.fixtureElement }
+          : {}),
       }))
     : null
 

@@ -44,11 +44,13 @@
           <TagsList v-else :tags="scenario.tags" />
         </div>
       </template>
-      <FeaturesWithBackgroundSelector
-        v-if="scenario.type === ScenarioType.Background && scenario.steps.length === 0 && mode === Mode.Edit && !minimized"
-        v-model="featuresToCopyBackgroundFrom"
-        :project="project"
-        @update:model-value="onFeatureWithBackgroundSelected"
+      <FeatureFixtures
+        v-if="scenario.type === ScenarioType.Background && featureFixtures && !minimized"
+        :tables="featureFixtures.tables.value"
+        :project="(project as KetalProject)"
+        :can-write="canWrite"
+        :editing="mode === Mode.Edit"
+        embedded
       />
       <ScenarioStepList
         v-if="!minimized"
@@ -61,8 +63,14 @@
         :model-value="scenario.examples"
         @update:model-value="onExamplesUpdate"
       />
-      <div v-if="canWrite && scenario.steps.length === 0" class="ScenarioContent-empty">
-        To build a scenario, drag'n'drop steps from the steps bank on the right
+      <div v-if="canWrite && scenario.steps.length === 0 && !minimized" class="ScenarioContent-empty">
+        <span>To build {{ scenario.type === ScenarioType.Background ? 'the background' : 'a scenario' }}, drag'n'drop steps from the steps bank on the right</span>
+        <FeaturesWithBackgroundSelector
+          v-if="scenario.type === ScenarioType.Background && mode === Mode.Edit"
+          v-model="featuresToCopyBackgroundFrom"
+          :project="project"
+          @update:model-value="onFeatureWithBackgroundSelected"
+        />
       </div>
     </el-card>
   </el-col>
@@ -70,9 +78,10 @@
 
 <script setup lang="ts">
 import { Close } from '@element-plus/icons-vue'
-import type { FeatureSummaryOutput } from '~/api/ketal'
+import type { FeatureSummaryOutput, KetalProject } from '~/api/ketal'
 import FeaturesWithBackgroundSelector from '~/components/FeaturesWithBackgroundSelector.vue'
 import { applyTagChanges, useFeatureEditor } from '~/helpers/featureEditor'
+import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import { examplesInputOf } from '~/helpers/featureScenarios'
 import { useStepStore } from '~/store/step'
 import {
@@ -86,6 +95,7 @@ import {
 const { getMovingStep } = useStepStore()
 const { $ketal } = useNuxtApp()
 const editor = useFeatureEditor()
+const featureFixtures = useFeatureFixtures()
 
 const props = defineProps<{
   scenario: Scenario,
@@ -234,8 +244,12 @@ h2 + .ScenarioContent-actions, .ScenarioContent-backgroundChip + .ScenarioConten
 }
 
 .ScenarioContent-empty {
-  margin-top: 2rem;
+  align-items: center;
   color: var(--el-color-info);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin-top: 2rem;
 }
 
 .ScenarioContent-tags {

@@ -108,7 +108,20 @@ enum ContentStrategy {
   Free = 'free',
   Choices = 'choices',
   FakeData = 'fake_data',
-  RowIndex = 'row_index'
+  RowIndex = 'row_index',
+  FixtureElement = 'fixture_element'
+}
+
+interface FixtureElement {
+  entityId: string
+  memberId: string
+  targetPropertyId?: string | null
+}
+
+interface FixtureCell {
+  row: number
+  column: number
+  fixtureId: string
 }
 
 enum FakeDataType {
@@ -381,7 +394,8 @@ interface Feature {
 
 interface InlineStepParam extends StepParam {
   content: string,
-  stepPart: StepPart
+  stepPart: StepPart,
+  fixtureId?: string | null
 }
 
 interface Issue {
@@ -517,6 +531,7 @@ interface StepPart {
   strategy?: ContentStrategy,
   choices?: Array<string> | null
   fakeDataType?: FakeDataType | null
+  fixtureElement?: FixtureElement | null
 }
 
 interface StepProject {
@@ -530,6 +545,7 @@ interface TableParamOptions {
 
 interface TableStepParam extends StepParam, TableParamOptions {
   content: Array<Array<string>>
+  fixtureCells?: Array<FixtureCell>
 }
 
 function isTableStepParam(object: any): object is TableStepParam {
@@ -541,6 +557,7 @@ type TableStepParamTemplateColumn = {
   strategy: ContentStrategy,
   choices?: string[]
   fakeDataType?: FakeDataType
+  fixtureElement?: FixtureElement | null
 }
 
 type TableStepParamTemplate = TableStepParamTemplateColumn[]
@@ -603,6 +620,8 @@ export {
   BaseUser,
   BreadcrumbItems,
   ContentStrategy,
+  FixtureCell,
+  FixtureElement,
   Context,
   CreateDomainEntityRequest,
   CreateDomainFixtureRequest,

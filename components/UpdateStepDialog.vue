@@ -14,6 +14,11 @@
                 v-else-if="part.strategy === ContentStrategy.FakeData"
                 v-model="parts[i].fakeDataType"
               />
+              <ContentFixtureElementSelector
+                v-else-if="part.strategy === ContentStrategy.FixtureElement"
+                v-model="parts[i].fixtureElement"
+                :entities="entities"
+              />
               <ContentStrategySelector
                 v-model="parts[i].strategy"
                 :with-row-id="false"
@@ -27,7 +32,7 @@
         <el-button v-if="extraParamTemplate === null" size="small" @click="onExtraParamTemplateRequest">
           Add data template
         </el-button>
-        <TableParamTemplate v-else v-model="extraParamTemplate" />
+        <TableParamTemplate v-else v-model="extraParamTemplate" :entities="entities" />
       </div>
       <div class="UpdateStepDialog-tags">
         <TagsSelector v-model="tags" :project="project" />
@@ -36,7 +41,7 @@
         </div>
       </div>
       <div class="UpdateStepDialog-actions">
-        <el-button @click.stop="onSubmit" :disabled="!isSubmitEnabled">Update the scenario step</el-button>
+        <el-button @click.stop="onSubmit" :disabled="!isSubmitEnabled || !fixtureElementsChosen">Update the scenario step</el-button>
         <DeleteButton label="Delete the scenario step" @deleted="onDelete" />
       </div>
     </el-dialog>
@@ -49,6 +54,7 @@ import {
   RewriteStepErrorCode,
   isKetalJsonRpcError,
 } from '~/api/ketal'
+import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import { toStepPartInput, toStepTableColumns } from '~/helpers/stepInputs'
 import {
   type Step,
@@ -65,6 +71,7 @@ const props = defineProps<{
 }>()
 
 const { $ketal } = useNuxtApp()
+const featureFixtures = useFeatureFixtures()
 
 const emit = defineEmits(['update:modelValue', 'updated', 'deleted'])
 
@@ -80,7 +87,17 @@ const onDialogStatusChanged = (e: boolean) => {
 
 const onStrategyUpdate = (i: number, newStrategy: ContentStrategy) => {
   parts.value[i].choices = newStrategy === ContentStrategy.Choices ? [] : null
+  if (newStrategy !== ContentStrategy.FixtureElement) {
+    parts.value[i].fixtureElement = null
+  }
 }
+
+const entities = computed(() => featureFixtures?.entities.value ?? [])
+
+const fixtureElementsChosen = computed(() =>
+  parts.value.every((part) => part.strategy !== ContentStrategy.FixtureElement || !!part.fixtureElement) &&
+  (extraParamTemplate.value ?? []).every((column) => column.strategy !== ContentStrategy.FixtureElement || !!column.fixtureElement)
+)
 
 const onExtraParamTemplateRequest = () => {
   if (props.step.extraParamType === StepParamType.Table) {
