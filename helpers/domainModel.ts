@@ -20,6 +20,26 @@ import type {
 } from '~/api/ketal'
 
 type DomainConstraintValueInput = 'date' | 'datetime' | 'decimal' | 'format' | 'integer' | 'text' | 'time'
+type DomainFieldErrors = Record<string, string>
+type DomainViolation = {
+  message: string,
+  propertyPath: string
+}
+
+const domainRelationQuantityOptions = [
+  {
+    label: 'exactly one',
+    value: DomainAssociationCardinality.One
+  },
+  {
+    label: 'at most one',
+    value: DomainAssociationCardinality.EventuallyOne
+  },
+  {
+    label: 'any number of',
+    value: DomainAssociationCardinality.Many
+  }
+]
 
 const domainAssociationCardinalityOptions = [
   {
@@ -400,121 +420,97 @@ const toUpdateDomainEntityRequest = (domainEntity: DomainEntityDraft): RemodelDo
 const validateDomainEntity = (
   domainEntity: DomainEntityDraft,
   projectDomainModel: DomainEntity[]
-): string[] => {
-  const errors = [] as string[]
+): DomainFieldErrors => {
+  const errors = {} as DomainFieldErrors
   const entityName = domainEntity.name.trim()
-  const usedNames = new Map<string, string>()
+  const usedNames = new Set<string>()
 
   if (entityName.length === 0) {
-    errors.push('Entity name is required.')
-  }
-
-  const duplicateEntity = projectDomainModel.find(entity =>
+    errors.name = 'Give this entity a name.'
+  } else if (projectDomainModel.some(entity =>
     entity.id !== domainEntity.id &&
     entity.name.trim().toLocaleLowerCase() === entityName.toLocaleLowerCase()
-  )
-
-  if (entityName.length > 0 && duplicateEntity) {
-    errors.push(`Another entity already uses the name "${entityName}".`)
+  )) {
+    errors.name = `Another entity is already called "${entityName}".`
   }
 
-  const registerUsedName = (name: string, label: string) => {
+  const registerMemberName = (name: string, key: string, missingMessage: string) => {
     const normalizedName = name.trim()
 
     if (normalizedName.length === 0) {
-      errors.push(`${label} is required.`)
+      errors[key] = missingMessage
       return
     }
 
-    const key = normalizedName.toLocaleLowerCase()
+    const usedKey = normalizedName.toLocaleLowerCase()
 
-    if (usedNames.has(key)) {
-      errors.push(`${label} duplicates ${usedNames.get(key)}.`)
+    if (usedNames.has(usedKey)) {
+      errors[key] = `"${normalizedName}" is already used on this entity. Property and relation names must be unique.`
       return
     }
 
-    usedNames.set(key, label)
+    usedNames.add(usedKey)
   }
 
   domainEntity.properties.forEach((property, index) => {
-    const propertyLabel = getDomainPropertyLabel(property, index)
-
-    registerUsedName(property.name, propertyLabel)
-    validateDomainProperty(property, propertyLabel, errors)
+    registerMemberName(property.name, `properties.${index}.name`, 'Give this property a name.')
+    validateDomainPropertyRules(property, `properties.${index}.rules`, errors)
   })
 
   domainEntity.associations.forEach((association, index) => {
-    const associationLabel = getDomainAssociationLabel(association, index)
-
-    registerUsedName(association.sourceName, associationLabel)
-
-    if (association.targetName.trim().length === 0) {
-      errors.push(`${associationLabel} target name is required.`)
-    }
+    registerMemberName(association.sourceName, `associations.${index}.sourceName`, 'Name this relation.')
 
     if (!association.targetEntity?.id) {
-      errors.push(`${associationLabel} target entity is required.`)
+      errors[`associations.${index}.targetEntity`] = 'Choose the entity this relation points to.'
+    }
+
+    if (association.targetName.trim().length === 0) {
+      errors[`associations.${index}.targetName`] = association.targetEntity?.name
+        ? `Name this relation as seen from ${association.targetEntity.name}.`
+        : 'Name this relation as seen from the other entity.'
     }
   })
 
   return errors
 }
 
-const validateDomainProperty = (property: DomainProperty, propertyLabel: string, errors: string[]) => {
+const validateDomainPropertyRules = (property: DomainProperty, keyPrefix: string, errors: DomainFieldErrors) => {
   const constraintsByKind = new Map<DomainPropertyConstraintKind, DomainPropertyConstraint>()
 
   property.constraints.forEach((constraint) => {
-    if (constraintsByKind.has(constraint.kind)) {
-      errors.push(`${propertyLabel} uses the "${getDomainPropertyConstraintLabel(constraint.kind)}" constraint more than once.`)
-      return
-    }
-
-    if (!getAllowedConstraintKinds(property.type).includes(constraint.kind)) {
-      errors.push(`${propertyLabel} cannot use the "${getDomainPropertyConstraintLabel(constraint.kind)}" constraint with the ${getDomainPropertyTypeLabel(property.type)} type.`)
-      return
-    }
+    const key = `${keyPrefix}.${constraint.kind}`
 
     constraintsByKind.set(constraint.kind, constraint)
 
     switch (getDomainConstraintValueInput(property.type, constraint.kind)) {
       case 'date':
         if (!isExactDate(constraint.stringValue ?? '')) {
-          errors.push(`${propertyLabel} has an invalid date boundary.`)
+          errors[key] = 'Enter a date.'
         }
         break
       case 'datetime':
         if (!isValidDateTime(constraint.stringValue ?? '')) {
-          errors.push(`${propertyLabel} has an invalid datetime boundary.`)
+          errors[key] = 'Enter a date and a time.'
         }
         break
       case 'decimal':
-        if (
-          constraint.decimalValue === null ||
-          constraint.decimalValue === undefined ||
-          constraint.decimalValue.trim().length === 0 ||
-          Number.isNaN(Number(constraint.decimalValue))
-        ) {
-          errors.push(`${propertyLabel} has an invalid decimal constraint value.`)
-        }
-        break
-      case 'format':
-        if (!constraint.format) {
-          errors.push(`${propertyLabel} is missing a string format value.`)
+        if (!/^-?\d+(\.\d+)?$/.test((constraint.decimalValue ?? '').trim())) {
+          errors[key] = 'Enter a number, such as 12.5.'
         }
         break
       case 'integer':
-        if (constraint.integerValue === null || constraint.integerValue === undefined || Number.isNaN(Number(constraint.integerValue))) {
-          errors.push(`${propertyLabel} has an invalid integer constraint value.`)
+        if (!Number.isInteger(constraint.integerValue)) {
+          errors[key] = 'Enter a whole number.'
         }
         break
       case 'text':
-        if ((constraint.stringValue ?? '').trim().length === 0) {
-          errors.push(`${propertyLabel} has an empty text constraint value.`)
+        if (!isValidRegularExpression(constraint.stringValue ?? '')) {
+          errors[key] = 'This is not a valid regular expression.'
         }
         break
       case 'time':
         if (!/^\d{2}:\d{2}(:\d{2})?$/.test(constraint.stringValue ?? '')) {
-          errors.push(`${propertyLabel} has an invalid time boundary.`)
+          errors[key] = 'Enter a time.'
         }
         break
     }
@@ -522,70 +518,174 @@ const validateDomainProperty = (property: DomainProperty, propertyLabel: string,
 
   const minLength = constraintsByKind.get(DomainPropertyConstraintKind.MinLength)?.integerValue
   const maxLength = constraintsByKind.get(DomainPropertyConstraintKind.MaxLength)?.integerValue
+  const maxLengthKey = `${keyPrefix}.${DomainPropertyConstraintKind.MaxLength}`
 
-  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    errors.push(`${propertyLabel} has inconsistent length constraints.`)
+  if (typeof minLength === 'number' && typeof maxLength === 'number' && minLength > maxLength && !errors[maxLengthKey]) {
+    errors[maxLengthKey] = 'The longest length is shorter than the shortest one.'
   }
 
   const precision = constraintsByKind.get(DomainPropertyConstraintKind.Precision)?.integerValue
   const scale = constraintsByKind.get(DomainPropertyConstraintKind.Scale)?.integerValue
+  const scaleKey = `${keyPrefix}.${DomainPropertyConstraintKind.Scale}`
 
-  if (precision !== undefined && scale !== undefined && scale > precision) {
-    errors.push(`${propertyLabel} has an invalid precision/scale combination.`)
+  if (typeof precision === 'number' && typeof scale === 'number' && scale > precision && !errors[scaleKey]) {
+    errors[scaleKey] = 'There cannot be more decimal places than digits in total.'
   }
 
-  validateMinMaxConsistency(property.type, constraintsByKind, propertyLabel, errors)
+  const maxKey = `${keyPrefix}.${DomainPropertyConstraintKind.Max}`
+  const minKey = `${keyPrefix}.${DomainPropertyConstraintKind.Min}`
+
+  if (!errors[maxKey] && !errors[minKey] && !hasConsistentBounds(property.type, constraintsByKind)) {
+    errors[maxKey] = 'The highest value is lower than the lowest one.'
+  }
 }
 
-const getDomainPropertyLabel = (property: DomainProperty, index: number): string => {
-  const propertyName = property.name.trim()
+const isValidRegularExpression = (pattern: string): boolean => {
+  if (pattern.trim().length === 0) {
+    return false
+  }
 
-  return propertyName.length > 0 ? `Property "${propertyName}"` : `Property ${index + 1}`
+  try {
+    new RegExp(pattern)
+
+    return true
+  } catch (_error) {
+    return false
+  }
 }
 
-const getDomainAssociationLabel = (association: DomainAssociation, index: number): string => {
-  const associationName = association.sourceName.trim()
-
-  return associationName.length > 0 ? `Association "${associationName}"` : `Association ${index + 1}`
-}
-
-const validateMinMaxConsistency = (
+const hasConsistentBounds = (
   propertyType: DomainPropertyType,
-  constraintsByKind: Map<DomainPropertyConstraintKind, DomainPropertyConstraint>,
-  propertyLabel: string,
-  errors: string[]
-) => {
+  constraintsByKind: Map<DomainPropertyConstraintKind, DomainPropertyConstraint>
+): boolean => {
   const minConstraint = constraintsByKind.get(DomainPropertyConstraintKind.Min)
   const maxConstraint = constraintsByKind.get(DomainPropertyConstraintKind.Max)
 
   if (!minConstraint || !maxConstraint) {
-    return
+    return true
   }
-
-  let isValid = true
 
   switch (propertyType) {
     case DomainPropertyType.Integer:
-      isValid = (minConstraint.integerValue ?? 0) <= (maxConstraint.integerValue ?? 0)
-      break
+      return (minConstraint.integerValue ?? 0) <= (maxConstraint.integerValue ?? 0)
     case DomainPropertyType.Decimal:
-      isValid = Number(minConstraint.decimalValue ?? 0) <= Number(maxConstraint.decimalValue ?? 0)
-      break
+      return Number(minConstraint.decimalValue ?? 0) <= Number(maxConstraint.decimalValue ?? 0)
     case DomainPropertyType.Date:
     case DomainPropertyType.Time:
-      isValid = (minConstraint.stringValue ?? '') <= (maxConstraint.stringValue ?? '')
-      break
+      return (minConstraint.stringValue ?? '') <= (maxConstraint.stringValue ?? '')
     case DomainPropertyType.Datetime:
-      isValid = (parseIsoDateTime(minConstraint.stringValue)?.getTime() ?? Number.NaN) <=
+      return (parseIsoDateTime(minConstraint.stringValue)?.getTime() ?? Number.NaN) <=
         (parseIsoDateTime(maxConstraint.stringValue)?.getTime() ?? Number.NaN)
-      break
     default:
-      isValid = true
+      return true
+  }
+}
+
+const getDomainRuleLabel = (propertyType: DomainPropertyType, constraintKind: DomainPropertyConstraintKind): string => {
+  const isMoment = [DomainPropertyType.Date, DomainPropertyType.Datetime, DomainPropertyType.Time].includes(propertyType)
+
+  return {
+    [DomainPropertyConstraintKind.Format]: 'Format',
+    [DomainPropertyConstraintKind.Max]: isMoment ? 'Latest' : 'Highest value',
+    [DomainPropertyConstraintKind.MaxLength]: 'Longest length',
+    [DomainPropertyConstraintKind.Min]: isMoment ? 'Earliest' : 'Lowest value',
+    [DomainPropertyConstraintKind.MinLength]: 'Shortest length',
+    [DomainPropertyConstraintKind.Pattern]: 'Regular expression',
+    [DomainPropertyConstraintKind.Precision]: 'Digits in total',
+    [DomainPropertyConstraintKind.Scale]: 'Decimal places'
+  }[constraintKind]
+}
+
+const getDomainConstraintValue = (constraint?: DomainPropertyConstraint | null): string => {
+  if (!constraint) {
+    return ''
   }
 
-  if (!isValid) {
-    errors.push(`${propertyLabel} has inconsistent min/max constraints.`)
+  if (constraint.format) {
+    return domainPropertyStringFormatOptions.find(option => option.value === constraint.format)?.label ?? constraint.format
   }
+
+  return (constraint.decimalValue ?? constraint.integerValue ?? constraint.stringValue ?? '').toString().replace('T', ' ')
+}
+
+const describeDomainPropertyRules = (property: DomainProperty): string[] => {
+  const constraintsByKind = new Map(property.constraints.map(constraint => [constraint.kind, constraint]))
+  const valueOf = (kind: DomainPropertyConstraintKind) => getDomainConstraintValue(constraintsByKind.get(kind))
+  const describeRange = (
+    minKind: DomainPropertyConstraintKind,
+    maxKind: DomainPropertyConstraintKind,
+    words: { between: (min: string, max: string) => string, from: (min: string) => string, to: (max: string) => string }
+  ): string | null => {
+    const min = valueOf(minKind)
+    const max = valueOf(maxKind)
+
+    if (min.length > 0 && max.length > 0) {
+      return words.between(min, max)
+    }
+
+    if (min.length > 0) {
+      return words.from(min)
+    }
+
+    return max.length > 0 ? words.to(max) : null
+  }
+  const isMoment = [DomainPropertyType.Date, DomainPropertyType.Datetime, DomainPropertyType.Time].includes(property.type)
+  const format = valueOf(DomainPropertyConstraintKind.Format)
+  const pattern = valueOf(DomainPropertyConstraintKind.Pattern)
+  const precision = valueOf(DomainPropertyConstraintKind.Precision)
+  const scale = valueOf(DomainPropertyConstraintKind.Scale)
+
+  return [
+    format.length > 0 ? format : null,
+    describeRange(DomainPropertyConstraintKind.MinLength, DomainPropertyConstraintKind.MaxLength, {
+      between: (min, max) => min === max ? `${min} characters` : `${min} to ${max} characters`,
+      from: min => `at least ${min} characters`,
+      to: max => `up to ${max} characters`
+    }),
+    describeRange(DomainPropertyConstraintKind.Min, DomainPropertyConstraintKind.Max, isMoment
+      ? {
+          between: (min, max) => `${min} to ${max}`,
+          from: min => `from ${min}`,
+          to: max => `until ${max}`
+        }
+      : {
+          between: (min, max) => `${min} to ${max}`,
+          from: min => `${min} or more`,
+          to: max => `${max} or less`
+        }
+    ),
+    precision.length > 0 ? `${precision} digits` : null,
+    scale.length > 0 ? `${scale} decimal places` : null,
+    pattern.length > 0 ? `matches ${pattern}` : null
+  ].filter((rule): rule is string => rule !== null)
+}
+
+const describeDomainRelationQuantity = (cardinality: DomainAssociationCardinality): string =>
+  domainRelationQuantityOptions.find(option => option.value === cardinality)?.label ?? cardinality
+
+const extractDomainViolations = (error: unknown): DomainViolation[] => {
+  if (!isKetalJsonRpcError(error)) {
+    return []
+  }
+
+  const violations = (error.data as { violations?: unknown } | undefined)?.violations
+
+  if (!Array.isArray(violations)) {
+    return []
+  }
+
+  return violations
+    .map(violation => ({
+      propertyPath: typeof violation?.propertyPath === 'string' ? violation.propertyPath : '',
+      message: typeof violation?.message === 'string' ? violation.message : ''
+    }))
+    .filter(violation => violation.message.length > 0)
+}
+
+const toDomainEntityFieldKey = (propertyPath: string): string | null => {
+  const match = propertyPath.match(/^(properties|associations)\[(\d+)\]\.(name|sourceName|targetName|targetEntity)$/)
+
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : null
 }
 
 const formatViolations = (violations: unknown): string | null => {
@@ -623,8 +723,17 @@ const formatApiErrorMessage = (error: unknown, fallback: string): string => {
   }
 }
 
+export type { DomainConstraintValueInput, DomainFieldErrors, DomainViolation }
+
 export {
   createEmptyDomainAssociation,
+  describeDomainPropertyRules,
+  describeDomainRelationQuantity,
+  domainRelationQuantityOptions,
+  extractDomainViolations,
+  getDomainConstraintValue,
+  getDomainRuleLabel,
+  toDomainEntityFieldKey,
   createDomainEntityDraft,
   createEmptyDomainEntityDraft,
   createEmptyDomainProperty,

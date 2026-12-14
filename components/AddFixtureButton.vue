@@ -1,10 +1,10 @@
 <template>
   <NuxtLink
-    :class="['el-button', 'el-button--primary', size ? `el-button--${size}` : null]"
+    :class="['el-button', 'el-button--primary', plain ? 'is-plain' : null, size ? `el-button--${size}` : null]"
     :to="to"
   >
     <el-icon><Plus /></el-icon>
-    <span class="label">Create fixture</span>
+    <span class="label">{{ label ?? 'Create fixture' }}</span>
   </NuxtLink>
 </template>
 
@@ -12,6 +12,8 @@
 import { Plus } from '@element-plus/icons-vue'
 
 defineProps<{
+  label?: string
+  plain?: boolean
   to: string
   size?: 'small' | 'large'
 }>()

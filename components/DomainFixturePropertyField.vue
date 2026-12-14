@@ -1,347 +1,272 @@
 <template>
-  <el-card class="DomainFixturePropertyField-card">
-    <template #header>
-      <div class="DomainFixturePropertyField-header">
-        <div class="DomainFixturePropertyField-heading">
-          <h3 class="DomainFixturePropertyField-title">{{ property.name }}</h3>
-          <div class="DomainFixturePropertyField-meta">
-            <span>{{ propertyTypeLabel }}</span>
-            <span>{{ property.nullable ? 'Nullable' : 'Required' }}</span>
-          </div>
-        </div>
-        <div v-if="canWrite" class="DomainFixturePropertyField-actions">
-          <el-switch
-            v-if="property.nullable"
-            :model-value="modelValue.enabled"
-            inline-prompt
-            active-text="Set"
-            inactive-text="Null"
-            @update:model-value="onEnabledUpdated"
+  <div class="DomainFixtureField" :class="{ 'DomainField--invalid': !!error }" :data-invalid="error ? 'true' : undefined">
+    <div class="DomainFixtureField-heading">
+      <label :for="canWrite && !isBoolean ? inputId : undefined" class="DomainFixtureField-name">{{ property.name }}</label>
+      <span class="DomainFixtureField-meta">{{ meta }}</span>
+    </div>
+    <div class="DomainFixtureField-body">
+      <div v-if="canWrite" class="DomainFixtureField-control">
+        <el-radio-group
+          v-if="isBoolean"
+          :aria-label="property.name"
+          :model-value="booleanChoice"
+          @update:model-value="onBooleanChoiceUpdated"
+        >
+          <el-radio-button label="Yes" value="yes" />
+          <el-radio-button label="No" value="no" />
+          <el-radio-button v-if="property.nullable" label="No value" value="none" />
+        </el-radio-group>
+        <el-date-picker
+          v-else-if="property.type === DomainPropertyType.Date"
+          :id="inputId"
+          :model-value="modelValue.stringValue ?? ''"
+          :placeholder="placeholder"
+          type="date"
+          value-format="YYYY-MM-DD"
+          @update:model-value="onStringValueUpdated"
+        />
+        <el-date-picker
+          v-else-if="property.type === DomainPropertyType.Datetime"
+          :id="inputId"
+          :model-value="modelValue.stringValue ?? ''"
+          :placeholder="placeholder"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          @update:model-value="onStringValueUpdated"
+        />
+        <el-time-picker
+          v-else-if="property.type === DomainPropertyType.Time"
+          :id="inputId"
+          format="HH:mm:ss"
+          :model-value="modelValue.stringValue ?? ''"
+          :placeholder="placeholder"
+          value-format="HH:mm:ss"
+          @update:model-value="onStringValueUpdated"
+        />
+        <el-input-number
+          v-else-if="property.type === DomainPropertyType.Integer"
+          :id="inputId"
+          align="left"
+          :controls="false"
+          :model-value="modelValue.integerValue ?? undefined"
+          :placeholder="placeholder"
+          @update:model-value="onIntegerValueUpdated"
+        />
+        <el-input
+          v-else-if="property.type === DomainPropertyType.Decimal"
+          :id="inputId"
+          inputmode="decimal"
+          :model-value="modelValue.decimalValue ?? ''"
+          :placeholder="placeholder"
+          @update:model-value="onDecimalValueUpdated"
+        />
+        <el-input
+          v-else
+          :id="inputId"
+          :autosize="property.type === DomainPropertyType.Text ? { minRows: 2, maxRows: 10 } : undefined"
+          :model-value="modelValue.stringValue ?? ''"
+          :placeholder="placeholder"
+          :type="property.type === DomainPropertyType.Text ? 'textarea' : 'text'"
+          @update:model-value="onStringValueUpdated"
+        />
+        <el-tooltip content="Fill with a sample value" :show-after="400">
+          <el-button
+            :aria-label="`Fill ${property.name} with a sample value`"
+            class="DomainFixtureField-sample"
+            :icon="MagicStick"
+            @click="onSampleClicked"
           />
-          <el-button
-            plain
-            size="small"
-            :disabled="!modelValue.enabled"
-            @click="onRegenerateClicked"
-          >
-            <el-icon><RefreshRight /></el-icon>
-            <span class="DomainFixturePropertyField-buttonLabel">Suggest</span>
-          </el-button>
-          <el-button
-            v-if="canSetAsTitle"
-            plain
-            size="small"
-            @click="onSetAsTitleClicked"
-          >
-            <el-icon><EditPen /></el-icon>
-            <span class="DomainFixturePropertyField-buttonLabel">Set as title</span>
-          </el-button>
-        </div>
+        </el-tooltip>
       </div>
-    </template>
-    <p class="DomainFixturePropertyField-description">
-      {{ property.description.trim().length > 0 ? property.description : 'No description yet.' }}
-    </p>
-    <div v-if="constraintLabels.length > 0" class="DomainFixturePropertyField-constraints">
-      <el-tag
-        v-for="constraintLabel in constraintLabels"
-        :key="constraintLabel"
-        effect="plain"
-        size="small"
-      >
-        {{ constraintLabel }}
-      </el-tag>
+      <div v-else class="DomainFixtureField-static" :class="{ 'DomainFixtureField-static--empty': displayValue === null }">
+        {{ displayValue ?? 'No value' }}
+      </div>
+      <p v-if="error" class="DomainField-error" role="alert">{{ error }}</p>
+      <p v-else-if="property.description.trim().length > 0" class="DomainField-hint">{{ property.description }}</p>
     </div>
-    <div v-if="modelValue.enabled && canWrite" class="DomainFixturePropertyField-input">
-      <el-switch
-        v-if="property.type === DomainPropertyType.Boolean"
-        :model-value="modelValue.booleanValue ?? false"
-        @update:model-value="onBooleanValueUpdated"
-      />
-      <el-date-picker
-        v-else-if="property.type === DomainPropertyType.Date"
-        :model-value="modelValue.stringValue ?? ''"
-        class="DomainFixturePropertyField-fullWidth"
-        type="date"
-        value-format="YYYY-MM-DD"
-        @update:model-value="onStringValueUpdated"
-      />
-      <el-date-picker
-        v-else-if="property.type === DomainPropertyType.Datetime"
-        :model-value="modelValue.stringValue ?? ''"
-        class="DomainFixturePropertyField-fullWidth"
-        type="datetime"
-        value-format="YYYY-MM-DDTHH:mm:ss"
-        @update:model-value="onStringValueUpdated"
-      />
-      <el-input-number
-        v-else-if="property.type === DomainPropertyType.Integer"
-        :model-value="modelValue.integerValue ?? undefined"
-        class="DomainFixturePropertyField-fullWidth"
-        controls-position="right"
-        @update:model-value="onIntegerValueUpdated"
-      />
-      <el-input
-        v-else-if="property.type === DomainPropertyType.Decimal"
-        :model-value="modelValue.decimalValue ?? ''"
-        class="DomainFixturePropertyField-fullWidth"
-        inputmode="decimal"
-        @update:model-value="onDecimalValueUpdated"
-      />
-      <el-time-picker
-        v-else-if="property.type === DomainPropertyType.Time"
-        :model-value="modelValue.stringValue ?? ''"
-        class="DomainFixturePropertyField-fullWidth"
-        format="HH:mm:ss"
-        value-format="HH:mm:ss"
-        @update:model-value="onStringValueUpdated"
-      />
-      <el-input
-        v-else-if="property.type === DomainPropertyType.Text"
-        :model-value="modelValue.stringValue ?? ''"
-        :autosize="{ minRows: 4 }"
-        class="DomainFixturePropertyField-fullWidth"
-        :maxlength="stringMaxLength"
-        :show-word-limit="!!stringMaxLength"
-        type="textarea"
-        @update:model-value="onStringValueUpdated"
-      />
-      <el-input
-        v-else
-        :model-value="modelValue.stringValue ?? ''"
-        :maxlength="stringMaxLength"
-        class="DomainFixturePropertyField-fullWidth"
-        :show-word-limit="!!stringMaxLength"
-        @update:model-value="onStringValueUpdated"
-      />
-    </div>
-    <div v-else-if="modelValue.enabled" class="DomainFixturePropertyField-staticValue">
-      {{ displayValue }}
-    </div>
-    <div v-else class="DomainFixturePropertyField-nullState">
-      Null
-    </div>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { EditPen, RefreshRight } from '@element-plus/icons-vue'
+import { MagicStick } from '@element-plus/icons-vue'
 import {
-  DomainPropertyConstraintKind,
   DomainPropertyType,
   type DomainFixturePropertyValueDraft,
   type DomainProperty
 } from '~/types'
 import {
-  regenerateDomainFixturePropertyValue
+  formatDomainFixtureValue,
+  suggestDomainFixturePropertyValue
 } from '~/helpers/domainFixtures'
 import {
-  getDomainPropertyConstraintLabel,
+  describeDomainPropertyRules,
   getDomainPropertyTypeLabel
 } from '~/helpers/domainModel'
 
 const props = defineProps<{
   canWrite: boolean,
+  error?: string | null,
   modelValue: DomainFixturePropertyValueDraft,
   property: DomainProperty
 }>()
 
 const emit = defineEmits<{
-  'set-title': [value: string],
   'update:modelValue': [value: DomainFixturePropertyValueDraft]
 }>()
 
-const propertyTypeLabel = computed(() => getDomainPropertyTypeLabel(props.property.type))
-const stringMaxLength = computed(() =>
-  props.property.constraints.find(constraint => constraint.kind === DomainPropertyConstraintKind.MaxLength)?.integerValue
-)
-const titleValue = computed(() => normalizeTitleValue(props.modelValue.stringValue ?? ''))
-const canSetAsTitle = computed(() =>
-  props.canWrite &&
-  props.modelValue.enabled &&
-  [DomainPropertyType.String, DomainPropertyType.Text].includes(props.property.type) &&
-  titleValue.value.length > 0
-)
-const displayValue = computed(() => {
-  switch (props.property.type) {
-    case DomainPropertyType.Boolean:
-      return props.modelValue.booleanValue ? 'True' : 'False'
-    case DomainPropertyType.Integer:
-      return props.modelValue.integerValue?.toString() ?? '0'
-    case DomainPropertyType.Decimal:
-      return props.modelValue.decimalValue ?? ''
-    default:
-      return props.modelValue.stringValue?.length ? props.modelValue.stringValue : 'Empty value'
-  }
-})
-const constraintLabels = computed(() => props.property.constraints.map((constraint) => {
-  const baseLabel = getDomainPropertyConstraintLabel(constraint.kind)
+const inputId = useId()
 
-  switch (constraint.kind) {
-    case DomainPropertyConstraintKind.Format:
-      return constraint.format ? `${baseLabel}: ${constraint.format}` : baseLabel
-    case DomainPropertyConstraintKind.Max:
-    case DomainPropertyConstraintKind.Min:
-      return `${baseLabel}: ${constraint.decimalValue ?? constraint.integerValue ?? constraint.stringValue ?? ''}`.trim()
-    case DomainPropertyConstraintKind.MaxLength:
-    case DomainPropertyConstraintKind.MinLength:
-    case DomainPropertyConstraintKind.Precision:
-    case DomainPropertyConstraintKind.Scale:
-      return `${baseLabel}: ${constraint.integerValue ?? ''}`.trim()
-    case DomainPropertyConstraintKind.Pattern:
-      return `${baseLabel}: ${constraint.stringValue ?? ''}`.trim()
-  }
-}))
+const isBoolean = computed(() => props.property.type === DomainPropertyType.Boolean)
 
-const onEnabledUpdated = (enabled: boolean) => {
-  const nextValue = clonePropertyValue(props.modelValue)
+const meta = computed(() => [
+  getDomainPropertyTypeLabel(props.property.type),
+  ...describeDomainPropertyRules(props.property),
+  ...(props.property.nullable ? ['Optional'] : [])
+].join(' · '))
 
-  nextValue.enabled = enabled
+const placeholder = computed(() => props.property.nullable ? 'No value' : '')
 
-  if (enabled) {
-    Object.assign(nextValue, regenerateDomainFixturePropertyValue(nextValue, props.property))
-  } else {
-    clearTypedValues(nextValue)
+const displayValue = computed(() => formatDomainFixtureValue(props.modelValue))
+
+const booleanChoice = computed(() => {
+  if (typeof props.modelValue.booleanValue !== 'boolean') {
+    return props.property.nullable ? 'none' : undefined
   }
 
-  emit('update:modelValue', nextValue)
-}
+  return props.modelValue.booleanValue ? 'yes' : 'no'
+})
 
-const onRegenerateClicked = () => {
-  emit('update:modelValue', regenerateDomainFixturePropertyValue(props.modelValue, props.property))
-}
-
-const onSetAsTitleClicked = () => {
-  if (titleValue.value.length > 0) {
-    emit('set-title', titleValue.value)
+const updateValue = (value: Partial<DomainFixturePropertyValueDraft>) => {
+  const nextValue = {
+    id: props.modelValue.id ?? null,
+    property: {
+      id: props.modelValue.property.id
+    },
+    stringValue: null,
+    integerValue: null,
+    decimalValue: null,
+    booleanValue: null,
+    ...value
   }
+
+  emit('update:modelValue', {
+    ...nextValue,
+    enabled: [nextValue.stringValue, nextValue.integerValue, nextValue.decimalValue, nextValue.booleanValue]
+      .some(slot => slot !== null && slot !== '')
+  })
 }
 
-const onBooleanValueUpdated = (value: boolean) => updateValue((nextValue) => {
-  nextValue.booleanValue = value
-})
-
-const onDecimalValueUpdated = (value: string) => updateValue((nextValue) => {
-  nextValue.decimalValue = value
-})
-
-const onIntegerValueUpdated = (value?: number) => updateValue((nextValue) => {
-  nextValue.integerValue = value ?? null
-})
-
-const onStringValueUpdated = (value?: string | null) => updateValue((nextValue) => {
-  nextValue.stringValue = value ?? ''
-})
-
-const updateValue = (updater: (nextValue: DomainFixturePropertyValueDraft) => void) => {
-  const nextValue = clonePropertyValue(props.modelValue)
-
-  nextValue.enabled = true
-  clearTypedValues(nextValue)
-  updater(nextValue)
-  emit('update:modelValue', nextValue)
+const onBooleanChoiceUpdated = (choice?: string | number | boolean) => {
+  updateValue({ booleanValue: choice === 'none' ? null : choice === 'yes' })
 }
 
-const clonePropertyValue = (propertyValue: DomainFixturePropertyValueDraft): DomainFixturePropertyValueDraft => ({
-  id: propertyValue.id ?? null,
-  property: {
-    id: propertyValue.property.id
-  },
-  enabled: propertyValue.enabled,
-  stringValue: propertyValue.stringValue ?? null,
-  integerValue: propertyValue.integerValue ?? null,
-  decimalValue: propertyValue.decimalValue ?? null,
-  booleanValue: propertyValue.booleanValue ?? null
-})
-
-const clearTypedValues = (propertyValue: DomainFixturePropertyValueDraft) => {
-  propertyValue.stringValue = null
-  propertyValue.integerValue = null
-  propertyValue.decimalValue = null
-  propertyValue.booleanValue = null
+const onDecimalValueUpdated = (value: string) => {
+  updateValue({ decimalValue: value.trim() })
 }
 
-const normalizeTitleValue = (value: string): string => value.trim().replace(/\s+/g, ' ')
+const onIntegerValueUpdated = (value?: number | null) => {
+  updateValue({ integerValue: value ?? null })
+}
+
+const onStringValueUpdated = (value?: string | null) => {
+  updateValue({ stringValue: value ?? '' })
+}
+
+const onSampleClicked = () => {
+  emit('update:modelValue', suggestDomainFixturePropertyValue(props.modelValue, props.property))
+}
 </script>
 
-<style scoped>
-.DomainFixturePropertyField-actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+<style>
+.DomainFixtureField {
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  column-gap: 2rem;
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr);
+  padding: 1rem 0;
 }
 
-.DomainFixturePropertyField-buttonLabel {
-  margin-left: 0.5rem;
+.DomainFixtureField-heading {
+  min-width: 0;
+  padding-top: 0.3125rem;
 }
 
-.DomainFixturePropertyField-card {
-  height: 100%;
+.DomainFixtureField-name {
+  display: block;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.DomainFixturePropertyField-constraints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.DomainFixturePropertyField-description {
+.DomainFixtureField-meta {
   color: var(--el-text-color-secondary);
-  line-height: 1.5;
-  margin: 0 0 1rem;
-  white-space: pre-line;
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  margin-top: 0.125rem;
 }
 
-.DomainFixturePropertyField-fullWidth {
-  width: 100%;
-}
-
-.DomainFixturePropertyField-header {
-  align-items: flex-start;
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-}
-
-.DomainFixturePropertyField-heading {
+.DomainFixtureField-body {
   min-width: 0;
 }
 
-.DomainFixturePropertyField-input {
-  align-items: center;
+.DomainFixtureField-control {
+  align-items: start;
   display: flex;
-  min-height: 2.5rem;
+  gap: 0.5rem;
 }
 
-.DomainFixturePropertyField-meta {
-  color: var(--el-text-color-secondary);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 0.35rem;
+.DomainFixtureField-control > .el-input,
+.DomainFixtureField-control > .el-textarea,
+.DomainFixtureField-control > .el-select,
+.DomainFixtureField-control > .el-input-number,
+.DomainFixtureField-control > .el-date-editor {
+  flex: 1;
+  min-width: 0;
 }
 
-.DomainFixturePropertyField-nullState {
-  color: var(--el-text-color-secondary);
-  min-height: 2.5rem;
+.DomainFixtureField-control > .el-radio-group {
+  flex: 1;
 }
 
-.DomainFixturePropertyField-staticValue {
-  min-height: 2.5rem;
+.DomainFixtureField-control > .el-input,
+.DomainFixtureField-control > .el-input-number,
+.DomainFixtureField-control > .el-date-editor {
+  width: auto;
+}
+
+.DomainFixtureField-control .el-input-number .el-input__wrapper {
+  padding-left: 11px;
+  padding-right: 11px;
+}
+
+.DomainFixtureField-control .el-input-number .el-input__inner {
+  text-align: left;
+}
+
+.DomainFixtureField-sample {
+  flex: none;
+  margin: 0;
+  padding: 0.5rem;
+}
+
+.DomainFixtureField-static {
+  line-height: 2rem;
   white-space: pre-line;
 }
 
-.DomainFixturePropertyField-title {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin: 0;
+.DomainFixtureField-static--empty {
+  color: var(--el-text-color-secondary);
 }
 
 @media (max-width: 767px) {
-  .DomainFixturePropertyField-header {
-    flex-direction: column;
+  .DomainFixtureField {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.5rem;
+  }
+
+  .DomainFixtureField-heading {
+    padding-top: 0;
   }
 }
 </style>

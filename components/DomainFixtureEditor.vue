@@ -1,222 +1,267 @@
 <template>
-  <div class="DomainFixtureEditor">
-    <section class="DomainFixtureEditor-hero">
-      <div v-if="canWrite" class="DomainFixtureEditor-titleWrapper">
-        <EditableTitle
-          v-model="fixtureName"
-          empty-label="Untitled fixture"
-          label="Fixture name"
-        />
-      </div>
-      <h1 v-else class="DomainFixtureEditor-title">{{ draft.name.trim().length > 0 ? draft.name : 'Untitled fixture' }}</h1>
-      <div v-if="hasHeaderActions" class="DomainFixtureEditor-headerActions">
-        <slot name="header-actions" />
-      </div>
-    </section>
+  <div ref="root" class="DomainFixtureEditor">
+    <Panel v-if="!canWrite" type="info" bold>
+      This project is read only for you. Fixtures are visible, but editing is disabled.
+    </Panel>
 
-    <section class="DomainFixtureEditor-section">
-      <el-row :gutter="20">
-        <el-col :xs="24" :md="12">
-          <label class="DomainFixtureEditor-label">Entity</label>
+    <header class="DomainFixtureEditor-header">
+      <template v-if="canWrite">
+        <div class="DomainFixtureEditor-identity">
+          <DomainField
+            v-slot="{ id }"
+            class="DomainFixtureEditor-name"
+            :error="visibleError('name', draft.name)"
+            hint="A short name that says what makes this example different from the others."
+            label="Fixture name"
+          >
+            <el-input
+              :id="id"
+              v-model="draft.name"
+              :placeholder="selectedEntity ? `e.g. ${selectedEntity.name} with …` : 'e.g. Patient with an overdue invoice'"
+              size="large"
+            />
+          </DomainField>
+          <div v-if="hasHeaderActions" class="DomainFixtureEditor-headerActions">
+            <slot name="header-actions" />
+          </div>
+        </div>
+        <DomainField
+          v-if="entitySelectable"
+          v-slot="{ id }"
+          class="DomainFixtureEditor-entity"
+          :error="submitted ? errors.entity : null"
+          label="Entity"
+        >
           <el-select
-            v-if="canWrite && entitySelectable"
-            :model-value="draft.entity.id"
-            class="DomainFixtureEditor-fullWidth"
+            :id="id"
             filterable
-            placeholder="Select entity"
+            :model-value="draft.entity.id"
+            placeholder="Choose what this fixture is an example of"
             @update:model-value="onEntityUpdated"
           >
             <el-option
               v-for="entity in selectableEntities"
-              :key="entity.id"
+              :key="entity.id as string"
               :label="entity.name"
-              :value="entity.id"
+              :value="entity.id as string"
             />
           </el-select>
-          <NuxtLink
-            v-else-if="selectedEntity && entityLink"
-            :to="entityLink(selectedEntity.id as string)"
-            class="DomainFixtureEditor-entityLink"
+        </DomainField>
+      </template>
+      <h1 v-else class="DomainFixtureEditor-title">{{ draft.name }}</h1>
+      <p v-if="selectedEntity && !entitySelectable && !embedded" class="DomainFixtureEditor-kind">
+        A fixture of
+        <NuxtLink v-if="entityLink" :to="entityLink(selectedEntity.id as string)">{{ selectedEntity.name }}</NuxtLink>
+        <span v-else>{{ selectedEntity.name }}</span>
+      </p>
+    </header>
+
+    <template v-if="selectedEntity">
+      <section v-if="selectedEntity.properties.length > 0" class="DomainFixtureEditor-section">
+        <div class="DomainFixtureEditor-sectionHeader">
+          <h2 class="DomainFixtureEditor-sectionTitle">Properties</h2>
+          <el-button
+            v-if="canWrite && emptyPropertyCount > 0"
+            :icon="MagicStick"
+            link
+            type="primary"
+            @click="onFillEmptyClicked"
           >
-            {{ selectedEntity.name }}
-          </NuxtLink>
-          <div v-else class="DomainFixtureEditor-staticValue">
-            {{ selectedEntity?.name ?? 'No entity selected.' }}
-          </div>
-        </el-col>
-      </el-row>
-    </section>
-
-    <section class="DomainFixtureEditor-section">
-      <div class="DomainFixtureEditor-sectionHeader">
-        <div>
-          <h2>Properties</h2>
-          <p class="DomainFixtureEditor-sectionDescription">Values stored directly on the selected entity.</p>
+            Fill {{ emptyPropertyCount === 1 ? 'the empty property' : `the ${emptyPropertyCount} empty properties` }} with sample values
+          </el-button>
         </div>
-      </div>
-      <Panel v-if="!selectedEntity" type="info">
-        Select an entity to define fixture values.
-      </Panel>
-      <Panel v-else-if="selectedEntity.properties.length === 0" type="info">
-        This entity has no properties.
-      </Panel>
-      <el-row v-else :gutter="20">
-        <el-col
+        <DomainFixturePropertyField
           v-for="property in selectedEntity.properties"
-          :key="property.id"
-          :xs="24"
-          :lg="12"
-          class="DomainFixtureEditor-cardColumn"
-        >
-          <DomainFixturePropertyField
-            :can-write="canWrite"
-            :model-value="propertyValueById[property.id as string]"
-            :property="property"
-            @set-title="onTitleValueSelected"
-            @update:model-value="(value) => onPropertyValueUpdated(property.id as string, value)"
-          />
-        </el-col>
-      </el-row>
-    </section>
+          :key="property.id as string"
+          :can-write="canWrite"
+          :error="visiblePropertyError(property)"
+          :model-value="propertyValueById[property.id as string]"
+          :property="property"
+          @update:model-value="(value) => onPropertyValueUpdated(property.id as string, value)"
+        />
+      </section>
 
-    <section class="DomainFixtureEditor-section">
-      <div class="DomainFixtureEditor-sectionHeader">
-        <div>
-          <h2>Associations</h2>
-          <p class="DomainFixtureEditor-sectionDescription">Link this fixture to other fixtures through the entity relationships.</p>
+      <section v-if="selectedEntity.associations.length > 0" class="DomainFixtureEditor-section">
+        <div class="DomainFixtureEditor-sectionHeader">
+          <h2 class="DomainFixtureEditor-sectionTitle">Relations</h2>
         </div>
-      </div>
-      <Panel v-if="!selectedEntity" type="info">
-        Select an entity to configure associations.
-      </Panel>
-      <Panel v-else-if="selectedEntity.associations.length === 0" type="info">
-        This entity has no outgoing associations.
-      </Panel>
-      <el-row v-else :gutter="20">
-        <el-col
+        <DomainFixtureAssociationField
           v-for="association in selectedEntity.associations"
-          :key="association.id"
-          :xs="24"
-          :lg="12"
-          class="DomainFixtureEditor-cardColumn"
-        >
-          <DomainFixtureAssociationField
-            :association="association"
-            :association-values="associationValuesById[association.id as string] ?? []"
-            :can-write="canWrite"
-            :project-fixtures="associationTargetFixtures"
-            @update:association-values="(values) => onAssociationValuesUpdated(association.id as string, values)"
-          />
-        </el-col>
-      </el-row>
-    </section>
+          :key="association.id as string"
+          :association="association"
+          :association-values="associationValuesById[association.id as string] ?? []"
+          :can-write="canWrite"
+          :error="visibleAssociationError(association)"
+          :project-fixtures="knownFixtures"
+          :taken-targets="takenTargets"
+          @create="relatedAssociation = association"
+          @update:association-values="(values) => onAssociationValuesUpdated(association.id as string, values)"
+        />
+      </section>
 
-    <Panel v-if="canWrite && validationErrors.length > 0" type="warning" class="DomainFixtureEditor-validation">
-      <ul class="DomainFixtureEditor-errors">
-        <li v-for="validationError in validationErrors" :key="validationError">{{ validationError }}</li>
-      </ul>
-    </Panel>
+      <p
+        v-if="selectedEntity.properties.length === 0 && selectedEntity.associations.length === 0"
+        class="DomainFixtureEditor-empty"
+      >
+        {{ selectedEntity.name }} has no properties or relations yet, so this fixture only has a name.
+      </p>
+    </template>
+    <p v-else-if="canWrite" class="DomainFixtureEditor-empty">
+      Choose an entity to see the values this fixture needs.
+    </p>
 
-    <div v-if="canWrite" class="DomainFixtureEditor-actions">
-      <el-button type="primary" :disabled="validationErrors.length > 0" @click="onSubmitClicked">
-        <el-icon><Promotion /></el-icon>
-        <span class="DomainFixtureEditor-buttonLabel">{{ saveLabel }}</span>
-      </el-button>
-    </div>
+    <DomainFormActions
+      v-if="canWrite"
+      :messages="serverMessages"
+      :problem-count="submitted ? Object.keys(errors).length : 0"
+      :save-label="saveLabel"
+      :saving="saving"
+      @save="onSubmitClicked"
+      @show-problem="showFirstProblem"
+    />
+
+    <DomainFixtureQuickCreate
+      v-if="relatedAssociation?.targetEntity"
+      :entity-id="relatedAssociation.targetEntity.id"
+      :project-domain-model="projectDomainModel"
+      :project-fixtures="knownFixtures"
+      :project-id="draft.project.id"
+      @close="relatedAssociation = null"
+      @created="onRelatedFixtureCreated"
+      @fixture-created="onFixtureKnown"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { Promotion } from '@element-plus/icons-vue'
+import { MagicStick } from '@element-plus/icons-vue'
 import {
-  createSuggestedDomainFixtureName,
+  buildTakenAssociationTargets,
   getDomainEntityById,
+  getDomainFixtureAssociationKey,
+  getDomainFixturePropertyKey,
+  isDraftPropertyValueMissing,
   normalizeDomainFixtureDraft,
+  suggestDomainFixturePropertyValue,
   validateDomainFixture
 } from '~/helpers/domainFixtures'
-import type {
-  DomainEntity,
-  DomainFixtureAssociationValue,
-  DomainFixtureDraft,
-  DomainFixtureList,
-  DomainFixturePropertyValueDraft
+import type { DomainViolation } from '~/helpers/domainModel'
+import {
+  DomainAssociationCardinality,
+  type DomainAssociation,
+  type DomainEntity,
+  type DomainFixture,
+  type DomainFixtureAssociationValue,
+  type DomainFixtureDraft,
+  type DomainFixtureList,
+  type DomainFixturePropertyValueDraft,
+  type DomainProperty
 } from '~/types'
 
 const props = defineProps<{
   canWrite: boolean,
-  entitySelectable: boolean,
+  embedded?: boolean,
   entityLink?: (entityId: string) => string,
+  entitySelectable: boolean,
   initialValue: DomainFixtureDraft,
   projectDomainModel: DomainEntity[],
   projectFixtures: DomainFixtureList,
-  saveLabel: string
+  saveLabel: string,
+  saving?: boolean,
+  violations?: DomainViolation[]
 }>()
 
-const emit = defineEmits(['submit'])
-const slots = useSlots()
+const emit = defineEmits<{
+  'fixture-created': [fixture: DomainFixture],
+  submit: [value: DomainFixtureDraft]
+}>()
 
-const draft = ref<DomainFixtureDraft>(normalizeDraft(props.initialValue, false))
+const slots = useSlots()
+const root = ref<HTMLElement | null>(null)
+const submitted = ref(false)
+const createdFixtures = ref<DomainFixtureList>([])
+const relatedAssociation = ref<DomainAssociation | null>(null)
+const serverMessages = ref<string[]>([])
+
+const normalizeDraft = (value: DomainFixtureDraft): DomainFixtureDraft =>
+  normalizeDomainFixtureDraft(value, props.projectDomainModel)
+
+const draft = ref<DomainFixtureDraft>(normalizeDraft(props.initialValue))
 
 watch(() => props.initialValue, (newInitialValue) => {
-  draft.value = normalizeDraft(newInitialValue, false)
+  draft.value = normalizeDraft(newInitialValue)
+  submitted.value = false
 }, { deep: true })
 
-const selectableEntities = computed(() => props.projectDomainModel.filter(entity => !!entity.id))
-const selectedEntity = computed(() => getDomainEntityById(props.projectDomainModel, draft.value.entity.id))
-const hasHeaderActions = computed(() => !!slots['header-actions'])
-const fixtureName = computed({
-  get: (): string => draft.value.name,
-  set: (value: string) => {
-    draft.value = {
-      ...draft.value,
-      name: value
-    }
-  }
+watch(() => props.violations, (violations) => {
+  serverMessages.value = (violations ?? []).map(violation => violation.message)
 })
-const propertyValueById = computed(() => Object.fromEntries(draft.value.propertyValues.map(propertyValue => [propertyValue.property.id, propertyValue])))
+
+watch(draft, () => {
+  serverMessages.value = []
+}, { deep: true })
+
+const hasHeaderActions = computed(() => !!slots['header-actions'])
+
+const selectableEntities = computed(() => props.projectDomainModel.filter(entity => !!entity.id))
+
+const selectedEntity = computed(() => getDomainEntityById(props.projectDomainModel, draft.value.entity.id))
+
+const knownFixtures = computed(() => [
+  ...props.projectFixtures,
+  ...createdFixtures.value.filter(created => !props.projectFixtures.some(fixture => fixture.id === created.id))
+])
+
+const takenTargets = computed(() => buildTakenAssociationTargets(knownFixtures.value, draft.value.id))
+
+const errors = computed(() => validateDomainFixture(draft.value, props.projectDomainModel, knownFixtures.value))
+
+const propertyValueById = computed(() => Object.fromEntries(
+  draft.value.propertyValues.map(propertyValue => [propertyValue.property.id, propertyValue])
+))
+
 const associationValuesById = computed<Record<string, DomainFixtureAssociationValue[]>>(() =>
   draft.value.associationValues.reduce((groups, associationValue) => {
     const associationId = associationValue.association.id
 
-    if (!groups[associationId]) {
-      groups[associationId] = []
-    }
-
-    groups[associationId].push(associationValue)
+    groups[associationId] = [...(groups[associationId] ?? []), associationValue]
 
     return groups
   }, {} as Record<string, DomainFixtureAssociationValue[]>)
 )
-const associationTargetFixtures = computed(() => props.projectFixtures)
-const validationErrors = computed(() => validateDomainFixture(draft.value, props.projectDomainModel, props.projectFixtures))
+
+const emptyProperties = computed(() => (selectedEntity.value?.properties ?? []).filter((property) => {
+  const propertyValue = propertyValueById.value[property.id as string]
+
+  return !propertyValue || isDraftPropertyValueMissing(propertyValue, property.type)
+}))
+
+const emptyPropertyCount = computed(() => emptyProperties.value.length)
+
+const visibleError = (key: string, value?: string | null): string | null =>
+  submitted.value || (value ?? '').trim().length > 0 ? errors.value[key] ?? null : null
+
+const visiblePropertyError = (property: DomainProperty): string | null => {
+  const propertyValue = propertyValueById.value[property.id as string]
+  const isMissing = !propertyValue || isDraftPropertyValueMissing(propertyValue, property.type)
+
+  return submitted.value || !isMissing ? errors.value[getDomainFixturePropertyKey(property.id)] ?? null : null
+}
+
+const visibleAssociationError = (association: DomainAssociation): string | null => {
+  const hasSelection = (associationValuesById.value[association.id as string] ?? []).length > 0
+
+  return submitted.value || hasSelection ? errors.value[getDomainFixtureAssociationKey(association.id)] ?? null : null
+}
 
 const onEntityUpdated = (entityId?: string) => {
-  const previousEntity = selectedEntity.value
-  const previousSuggestedName = previousEntity
-    ? createSuggestedDomainFixtureName(previousEntity, props.projectFixtures, draft.value.id)
-    : ''
-  const nextDraft = normalizeDraft(
-    {
-      ...draft.value,
-      entity: {
-        id: entityId ?? ''
-      }
-    },
-    true
-  )
-  const nextEntity = getDomainEntityById(props.projectDomainModel, entityId ?? '')
-
-  if (
-    nextEntity &&
-    (
-      draft.value.name.trim().length === 0 ||
-      draft.value.name === previousSuggestedName
-    )
-  ) {
-    nextDraft.name = createSuggestedDomainFixtureName(nextEntity, props.projectFixtures, draft.value.id)
-  }
-
-  draft.value = nextDraft
+  draft.value = normalizeDraft({
+    ...draft.value,
+    entity: {
+      id: entityId ?? ''
+    }
+  })
+  submitted.value = false
 }
 
 const onPropertyValueUpdated = (propertyId: string, propertyValue: DomainFixturePropertyValueDraft) => {
@@ -228,10 +273,16 @@ const onPropertyValueUpdated = (propertyId: string, propertyValue: DomainFixture
   }
 }
 
-const onTitleValueSelected = (value: string) => {
+const onFillEmptyClicked = () => {
+  const emptyPropertiesById = new Map(emptyProperties.value.map(property => [property.id as string, property]))
+
   draft.value = {
     ...draft.value,
-    name: value
+    propertyValues: draft.value.propertyValues.map((propertyValue) => {
+      const property = emptyPropertiesById.get(propertyValue.property.id)
+
+      return property ? suggestDomainFixturePropertyValue(propertyValue, property) : propertyValue
+    })
   }
 }
 
@@ -245,119 +296,146 @@ const onAssociationValuesUpdated = (associationId: string, associationValues: Do
   }
 }
 
-const onSubmitClicked = () => {
-  emit('submit', normalizeDraft(draft.value, false))
+const onFixtureKnown = (fixture: DomainFixture) => {
+  createdFixtures.value = [...createdFixtures.value, fixture]
+  emit('fixture-created', fixture)
 }
 
-function normalizeDraft(value: DomainFixtureDraft, suggestMissingValues: boolean): DomainFixtureDraft {
-  return normalizeDomainFixtureDraft(value, props.projectDomainModel, props.projectFixtures, suggestMissingValues)
+const onRelatedFixtureCreated = (fixture: DomainFixture) => {
+  const association = relatedAssociation.value
+
+  relatedAssociation.value = null
+  onFixtureKnown(fixture)
+
+  if (!association?.id || !fixture.id) {
+    return
+  }
+
+  const linkedFixture: DomainFixtureAssociationValue = {
+    id: null,
+    association: {
+      id: association.id,
+      sourceName: association.sourceName,
+      targetName: association.targetName,
+      targetEntity: association.targetEntity ?? null
+    },
+    targetFixture: {
+      id: fixture.id,
+      name: fixture.name,
+      entity: fixture.entity
+    }
+  }
+
+  onAssociationValuesUpdated(association.id, association.sourceCardinality === DomainAssociationCardinality.Many
+    ? [...(associationValuesById.value[association.id] ?? []), linkedFixture]
+    : [linkedFixture])
+}
+
+const showFirstProblem = () => {
+  const field = root.value?.querySelector<HTMLElement>('[data-invalid="true"]')
+
+  field?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  field?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
+}
+
+const onSubmitClicked = async () => {
+  submitted.value = true
+
+  if (Object.keys(errors.value).length > 0) {
+    await nextTick()
+    showFirstProblem()
+    return
+  }
+
+  emit('submit', normalizeDraft(draft.value))
 }
 </script>
 
 <style scoped>
 .DomainFixtureEditor {
-  padding-bottom: 2rem;
+  max-width: 60rem;
 }
 
-.DomainFixtureEditor-actions {
+.DomainFixtureEditor-header {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  max-width: 44rem;
+}
+
+.DomainFixtureEditor-identity {
+  align-items: start;
   display: flex;
-  justify-content: flex-start;
-  margin-top: 2rem;
+  gap: 1rem;
 }
 
-.DomainFixtureEditor-buttonLabel {
-  margin-left: 1rem;
+.DomainFixtureEditor-name {
+  flex: 1;
 }
 
-.DomainFixtureEditor-cardColumn {
-  margin-bottom: 1.25rem;
-}
-
-.DomainFixtureEditor-entityLink {
-  color: var(--el-color-primary);
-  display: inline-block;
+.DomainFixtureEditor-name :deep(.el-input__inner) {
+  font-size: 1.25rem;
   font-weight: 600;
-  padding-top: 0.5rem;
-  text-decoration: none;
-}
-
-.DomainFixtureEditor-entityLink:hover {
-  text-decoration: underline;
-}
-
-.DomainFixtureEditor-errors {
-  margin: 0;
-  padding-left: 1rem;
-}
-
-.DomainFixtureEditor-fullWidth {
-  width: 100%;
-}
-
-.DomainFixtureEditor-hero {
-  margin-bottom: 1.5rem;
 }
 
 .DomainFixtureEditor-headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 1rem;
+  padding-top: 1.5625rem;
 }
 
-.DomainFixtureEditor-label {
-  color: var(--el-text-color-secondary);
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.5rem;
-  text-transform: uppercase;
-}
-
-.DomainFixtureEditor-section + .DomainFixtureEditor-section {
-  margin-top: 2.5rem;
-}
-
-.DomainFixtureEditor-sectionDescription {
-  color: var(--el-text-color-secondary);
-  margin: 0.25rem 0 0;
-}
-
-.DomainFixtureEditor-sectionHeader {
-  align-items: flex-start;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.DomainFixtureEditor-staticValue {
-  color: var(--el-text-color-secondary);
-  min-height: 2.5rem;
-  padding-top: 0.5rem;
+.DomainFixtureEditor-entity {
+  max-width: 22rem;
 }
 
 .DomainFixtureEditor-title {
   margin: 0;
 }
 
-.DomainFixtureEditor-titleWrapper :deep(.editable-title) {
+.DomainFixtureEditor-kind {
+  color: var(--el-text-color-secondary);
   margin: 0;
 }
 
-.DomainFixtureEditor-titleWrapper :deep(.editable-title-input) {
-  width: 100%;
+.DomainFixtureEditor-kind a {
+  color: var(--el-color-primary);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.DomainFixtureEditor-titleWrapper :deep(.editable-title-input .el-input__wrapper) {
-  padding: 0;
+.DomainFixtureEditor-kind a:hover {
+  text-decoration: underline;
 }
 
-.DomainFixtureEditor-titleWrapper :deep(.editable-title-input input) {
-  padding-left: 0;
+.DomainFixtureEditor-section {
+  margin-top: 2.5rem;
 }
 
-.DomainFixtureEditor-validation {
-  margin-top: 2rem;
+.DomainFixtureEditor-sectionHeader {
+  align-items: baseline;
+  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  justify-content: space-between;
+  padding-bottom: 0.625rem;
+}
+
+.DomainFixtureEditor-sectionTitle {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.DomainFixtureEditor-empty {
+  color: var(--el-text-color-secondary);
+  margin: 2rem 0 0;
+}
+
+@media (max-width: 767px) {
+  .DomainFixtureEditor-identity {
+    flex-direction: column;
+  }
+
+  .DomainFixtureEditor-headerActions {
+    padding-top: 0;
+  }
 }
 </style>

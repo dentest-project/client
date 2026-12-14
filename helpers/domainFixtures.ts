@@ -5,7 +5,6 @@ import {
   DomainPropertyConstraintKind,
   DomainPropertyStringFormat,
   DomainPropertyType,
-  type DomainAssociation,
   type DomainEntity,
   type DomainFixture,
   type DomainFixtureAssociationValue,
@@ -22,41 +21,34 @@ import type {
   ReviseFixtureParams
 } from '~/api/ketal'
 import { isExactDate, isValidDateTime, parseIsoDateTime } from '~/helpers/dateTime'
+import { getDomainConstraintValue, type DomainFieldErrors } from '~/helpers/domainModel'
 
 type DomainFixtureValueSlot = 'booleanValue' | 'decimalValue' | 'integerValue' | 'stringValue'
 
 const createEmptyDomainFixtureDraft = (
   projectId: string,
   projectDomainModel: DomainEntity[],
-  projectFixtures: DomainFixtureList,
   entityId?: string
-): DomainFixtureDraft => {
-  const selectedEntity = getDomainEntityById(projectDomainModel, entityId)
-
-  return normalizeDomainFixtureDraft(
-    {
-      id: null,
-      name: selectedEntity ? createSuggestedDomainFixtureName(selectedEntity, projectFixtures) : '',
-      project: {
-        id: projectId
-      },
-      entity: {
-        id: selectedEntity?.id ?? entityId ?? ''
-      },
-      propertyValues: [],
-      associationValues: []
+): DomainFixtureDraft => normalizeDomainFixtureDraft(
+  {
+    id: null,
+    name: '',
+    project: {
+      id: projectId
     },
-    projectDomainModel,
-    projectFixtures,
-    true
-  )
-}
+    entity: {
+      id: getDomainEntityById(projectDomainModel, entityId)?.id ?? ''
+    },
+    propertyValues: [],
+    associationValues: []
+  },
+  projectDomainModel
+)
 
 const createDomainFixtureDraft = (
   fixture: DomainFixture,
   projectId: string,
-  projectDomainModel: DomainEntity[],
-  projectFixtures: DomainFixtureList
+  projectDomainModel: DomainEntity[]
 ): DomainFixtureDraft => normalizeDomainFixtureDraft(
   {
     id: fixture.id ?? null,
@@ -80,16 +72,12 @@ const createDomainFixtureDraft = (
     })),
     associationValues: fixture.associationValues.map(cloneDomainFixtureAssociationValue)
   },
-  projectDomainModel,
-  projectFixtures,
-  false
+  projectDomainModel
 )
 
 const normalizeDomainFixtureDraft = (
   draft: DomainFixtureDraft,
-  projectDomainModel: DomainEntity[],
-  projectFixtures: DomainFixtureList,
-  suggestMissingValues: boolean
+  projectDomainModel: DomainEntity[]
 ): DomainFixtureDraft => {
   const selectedEntity = getDomainEntityById(projectDomainModel, draft.entity.id)
   const propertyValuesById = new Map(
@@ -109,7 +97,7 @@ const normalizeDomainFixtureDraft = (
       id: selectedEntity?.id ?? draft.entity.id ?? ''
     },
     propertyValues: (selectedEntity?.properties ?? []).map(property =>
-      normalizeDomainFixturePropertyValueDraft(property, propertyValuesById.get(property.id ?? ''), suggestMissingValues)
+      normalizeDomainFixturePropertyValueDraft(property, propertyValuesById.get(property.id ?? ''))
     ),
     associationValues: (draft.associationValues ?? [])
       .filter(associationValue => !!associationValue.association?.id && allowedAssociationIds.has(associationValue.association.id))
@@ -117,19 +105,15 @@ const normalizeDomainFixtureDraft = (
   }
 }
 
-const regenerateDomainFixturePropertyValue = (
+const suggestDomainFixturePropertyValue = (
   propertyValue: DomainFixturePropertyValueDraft,
   property: DomainProperty
-): DomainFixturePropertyValueDraft => {
-  const suggestedValue = createSuggestedDomainFixturePropertyValue(property)
-
-  return {
-    ...createEmptyDraftPropertyValue(property),
-    id: propertyValue.id ?? null,
-    enabled: propertyValue.enabled,
-    ...suggestedValue
-  }
-}
+): DomainFixturePropertyValueDraft => ({
+  ...createEmptyDraftPropertyValue(property),
+  id: propertyValue.id ?? null,
+  enabled: true,
+  ...createSuggestedDomainFixturePropertyValue(property)
+})
 
 const toCreateDomainFixtureRequest = (
   domainFixture: DomainFixtureDraft,
@@ -166,32 +150,32 @@ const toUpdateDomainFixtureRequest = (
   }
 }
 
+const getDomainFixturePropertyKey = (propertyId?: string | null): string => `property:${propertyId ?? ''}`
+
+const getDomainFixtureAssociationKey = (associationId?: string | null): string => `association:${associationId ?? ''}`
+
 const validateDomainFixture = (
   domainFixture: DomainFixtureDraft,
   projectDomainModel: DomainEntity[],
   projectFixtures: DomainFixtureList
-): string[] => {
-  const errors = [] as string[]
+): DomainFieldErrors => {
+  const errors = {} as DomainFieldErrors
   const selectedEntity = getDomainEntityById(projectDomainModel, domainFixture.entity.id)
   const fixtureName = domainFixture.name.trim()
 
   if (!selectedEntity) {
-    errors.push('Entity is required.')
+    errors.entity = 'Choose the entity this fixture is an example of.'
     return errors
   }
 
   if (fixtureName.length === 0) {
-    errors.push('Fixture name is required.')
-  }
-
-  const duplicateFixture = projectFixtures.find(fixture =>
+    errors.name = 'Give this fixture a name.'
+  } else if (projectFixtures.some(fixture =>
     fixture.id !== domainFixture.id &&
     fixture.entity.id === selectedEntity.id &&
     fixture.name.trim().toLocaleLowerCase() === fixtureName.toLocaleLowerCase()
-  )
-
-  if (fixtureName.length > 0 && duplicateFixture) {
-    errors.push(`Another "${selectedEntity.name}" fixture already uses the name "${fixtureName}".`)
+  )) {
+    errors.name = `Another ${selectedEntity.name} fixture is already called "${fixtureName}".`
   }
 
   const propertyValuesById = new Map(
@@ -200,120 +184,55 @@ const validateDomainFixture = (
       .map(propertyValue => [propertyValue.property.id, propertyValue])
   )
 
-  selectedEntity.properties.forEach((property, index) => {
-    const propertyValue = propertyValuesById.get(property.id ?? '')
-    const propertyLabel = getDomainFixturePropertyLabel(property, index)
+  selectedEntity.properties.forEach((property) => {
+    const error = validateDomainFixturePropertyValue(property, propertyValuesById.get(property.id ?? ''))
 
-    validateDomainFixturePropertyValue(property, propertyValue, propertyLabel, errors)
+    if (error) {
+      errors[getDomainFixturePropertyKey(property.id)] = error
+    }
   })
 
-  const associationsById = new Map(
-    selectedEntity.associations
-      .filter((association): association is DomainAssociation & { id: string } => !!association.id)
-      .map(association => [association.id, association])
-  )
   const projectFixturesById = new Map(
     projectFixtures
       .filter((fixture): fixture is DomainFixture & { id: string } => !!fixture.id)
       .map(fixture => [fixture.id, fixture])
   )
-  const associationCounts = new Map<string, number>()
-  const associationTargetKeys = new Set<string>()
-  const reverseCounts = buildReverseAssociationCounts(projectFixtures, domainFixture.id)
+  const takenTargets = buildTakenAssociationTargets(projectFixtures, domainFixture.id)
 
-  domainFixture.associationValues.forEach((associationValue, index) => {
-    const association = associationsById.get(associationValue.association.id)
-    const label = getDomainFixtureAssociationLabel(associationValue, index, association)
+  selectedEntity.associations.forEach((association) => {
+    const key = getDomainFixtureAssociationKey(association.id)
+    const targetName = association.targetEntity?.name ?? 'fixture'
+    const targetFixtures = domainFixture.associationValues
+      .filter(associationValue => associationValue.association.id === association.id)
+      .map(associationValue => projectFixturesById.get(associationValue.targetFixture?.id ?? ''))
 
-    if (!association?.id) {
-      errors.push(`${label} is not defined on the selected entity.`)
+    if (targetFixtures.some(targetFixture => !targetFixture || targetFixture.entity.id !== association.targetEntity?.id)) {
+      errors[key] = `Choose an existing ${targetName} fixture.`
       return
     }
 
-    const targetFixtureId = associationValue.targetFixture?.id
-    const targetFixture = targetFixtureId ? projectFixturesById.get(targetFixtureId) : null
-
-    if (!targetFixtureId || !targetFixture) {
-      errors.push(`${label} must target an existing fixture.`)
+    if (association.sourceCardinality === DomainAssociationCardinality.One && targetFixtures.length !== 1) {
+      errors[key] = `Choose a ${targetName} fixture.`
       return
     }
 
-    if (targetFixture.entity.id !== association.targetEntity?.id) {
-      errors.push(`${label} can only target fixtures of "${association.targetEntity?.name ?? 'the expected entity'}".`)
+    if (association.sourceCardinality === DomainAssociationCardinality.EventuallyOne && targetFixtures.length > 1) {
+      errors[key] = `Choose one ${targetName} fixture at most.`
       return
     }
 
-    const associationTargetKey = `${association.id}:${targetFixture.id}`
-
-    if (associationTargetKeys.has(associationTargetKey)) {
-      errors.push(`${label} can only link the same target fixture once.`)
+    if (association.targetCardinality === DomainAssociationCardinality.Many) {
       return
     }
 
-    associationTargetKeys.add(associationTargetKey)
-    associationCounts.set(association.id, (associationCounts.get(association.id) ?? 0) + 1)
+    const takenTarget = targetFixtures.find(targetFixture => takenTargets.has(`${association.id}:${targetFixture?.id}`))
 
-    if ([DomainAssociationCardinality.One, DomainAssociationCardinality.EventuallyOne].includes(association.targetCardinality)) {
-      const reverseCountKey = `${association.id}:${targetFixture.id}`
-      const totalReverseCount = (reverseCounts.get(reverseCountKey) ?? 0) + 1
-
-      if (totalReverseCount > 1) {
-        errors.push(
-          `The "${association.sourceName}" association cannot link more than one source fixture to "${targetFixture.name}".`
-        )
-      }
-    }
-  })
-
-  selectedEntity.associations.forEach((association, index) => {
-    const associationId = association.id
-    const associationLabel = association.sourceName.trim().length > 0
-      ? `Association "${association.sourceName}"`
-      : `Association ${index + 1}`
-    const count = associationId ? (associationCounts.get(associationId) ?? 0) : 0
-
-    switch (association.sourceCardinality) {
-      case DomainAssociationCardinality.One:
-        if (count !== 1) {
-          errors.push(`${associationLabel} requires exactly one target fixture.`)
-        }
-        break
-      case DomainAssociationCardinality.EventuallyOne:
-        if (count > 1) {
-          errors.push(`${associationLabel} can target at most one fixture.`)
-        }
-        break
-      case DomainAssociationCardinality.Many:
-        break
+    if (takenTarget) {
+      errors[key] = `"${takenTarget.name}" is already linked to "${takenTargets.get(`${association.id}:${takenTarget.id}`)}", and a ${targetName} can only have one ${selectedEntity.name}.`
     }
   })
 
   return errors
-}
-
-const createSuggestedDomainFixtureName = (
-  entity: DomainEntity,
-  projectFixtures: DomainFixtureList,
-  currentFixtureId?: string | null
-): string => {
-  const baseName = `Sample ${entity.name}`
-  const normalizedNames = new Set(
-    projectFixtures
-      .filter(fixture => fixture.id !== currentFixtureId && fixture.entity.id === entity.id)
-      .map(fixture => fixture.name.trim().toLocaleLowerCase())
-  )
-
-  if (!normalizedNames.has(baseName.toLocaleLowerCase())) {
-    return baseName
-  }
-
-  let counter = 2
-
-  while (normalizedNames.has(`${baseName} ${counter}`.toLocaleLowerCase())) {
-    counter += 1
-  }
-
-  return `${baseName} ${counter}`
 }
 
 const getDomainEntityById = (
@@ -335,7 +254,7 @@ const buildDomainFixturePropertyValueRequests = (
     .map(property => {
       const propertyValue = propertyValuesById.get(property.id ?? '')
 
-      if (!propertyValue?.enabled) {
+      if (!propertyValue || isDraftPropertyValueMissing(propertyValue, property.type)) {
         return null
       }
 
@@ -369,26 +288,16 @@ const buildDomainFixtureAssociationValueRequests = (
 
 const normalizeDomainFixturePropertyValueDraft = (
   property: DomainProperty,
-  existingValue?: DomainFixturePropertyValueDraft,
-  suggestMissingValues = false
+  existingValue?: DomainFixturePropertyValueDraft
 ): DomainFixturePropertyValueDraft => {
   const normalizedValue = createEmptyDraftPropertyValue(property)
 
   if (existingValue) {
     normalizedValue.id = existingValue.id ?? null
-    normalizedValue.enabled = existingValue.enabled
     applyTypedDraftValue(normalizedValue, property.type, existingValue)
-  } else {
-    normalizedValue.enabled = !property.nullable
   }
 
-  if (normalizedValue.enabled && isDraftPropertyValueMissing(normalizedValue, property.type) && suggestMissingValues) {
-    Object.assign(normalizedValue, createSuggestedDomainFixturePropertyValue(property))
-  }
-
-  if (!normalizedValue.enabled) {
-    clearDraftPropertyValue(normalizedValue)
-  }
+  normalizedValue.enabled = !isDraftPropertyValueMissing(normalizedValue, property.type)
 
   return normalizedValue
 }
@@ -421,7 +330,7 @@ const applyTypedDraftValue = (
 
   switch (getValueSlot(propertyType)) {
     case 'booleanValue':
-      propertyValue.booleanValue = sourceValue.booleanValue ?? false
+      propertyValue.booleanValue = sourceValue.booleanValue ?? null
       break
     case 'decimalValue':
       propertyValue.decimalValue = sourceValue.decimalValue ?? null
@@ -543,19 +452,22 @@ const createSuggestedDecimalValue = (property: DomainProperty): string => {
 const createSuggestedDateValue = (property: DomainProperty): string => {
   const min = getStringConstraintValue(property, DomainPropertyConstraintKind.Min)
   const max = getStringConstraintValue(property, DomainPropertyConstraintKind.Max)
-  const from = parseDateBoundary(min) ?? new Date(Date.UTC(2020, 0, 1))
-  const to = parseDateBoundary(max) ?? new Date(Date.UTC(2030, 11, 31))
+  const isBirthDate = /birth|born/i.test(property.name)
+  const from = parseDateBoundary(min) ?? daysFromToday(isBirthDate ? -70 * 365 : -30)
+  const to = parseDateBoundary(max) ?? daysFromToday(isBirthDate ? -18 * 365 : 60)
   const candidate = randomDateBetween(from, to)
 
   return candidate.toISOString().slice(0, 10)
 }
 
 const createSuggestedDatetimeValue = (property: DomainProperty): string => {
-  const min = parseDateTimeBoundary(getStringConstraintValue(property, DomainPropertyConstraintKind.Min)) ?? new Date('2020-01-01T00:00:00Z')
-  const max = parseDateTimeBoundary(getStringConstraintValue(property, DomainPropertyConstraintKind.Max)) ?? new Date('2030-12-31T23:59:59Z')
+  const min = parseDateTimeBoundary(getStringConstraintValue(property, DomainPropertyConstraintKind.Min)) ?? daysFromToday(-30)
+  const max = parseDateTimeBoundary(getStringConstraintValue(property, DomainPropertyConstraintKind.Max)) ?? daysFromToday(60)
   const candidate = randomDateBetween(min, max)
 
-  return formatDateTimeForInput(candidate)
+  candidate.setUTCMinutes(Math.floor(candidate.getUTCMinutes() / 15) * 15, 0, 0)
+
+  return formatDateTimeForInput(candidate.getTime() < min.getTime() ? min : candidate)
 }
 
 const createSuggestedTimeValue = (property: DomainProperty): string => {
@@ -579,8 +491,12 @@ const createSuggestedStringValue = (property: DomainProperty): string => {
   ].filter((format): format is DomainPropertyStringFormat => !!format)
   const regex = patternConstraint ? createRegExp(patternConstraint) : null
 
-  if (!formatConstraint && !patternConstraint && minLength === undefined && maxLength === undefined) {
-    return ''
+  if (!formatConstraint && !patternConstraint) {
+    const namedCandidate = createNamedStringCandidate(property)
+
+    if (namedCandidate !== null && validateStringCandidate(property, namedCandidate)) {
+      return namedCandidate
+    }
   }
 
   for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -592,6 +508,36 @@ const createSuggestedStringValue = (property: DomainProperty): string => {
   }
 
   return createFallbackStringCandidate(minLength, maxLength)
+}
+
+const daysFromToday = (days: number): Date => {
+  const date = new Date()
+
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCDate(date.getUTCDate() + days)
+
+  return date
+}
+
+const createNamedStringCandidate = (property: DomainProperty): string | null => {
+  const name = property.name.toLocaleLowerCase().replace(/[^a-z]/g, '')
+  const generators: Array<[RegExp, () => string]> = [
+    [/firstname|givenname/, () => faker.person.firstName()],
+    [/lastname|surname|familyname/, () => faker.person.lastName()],
+    [/email|mail/, () => faker.internet.email().toLowerCase()],
+    [/phone|mobile/, () => faker.phone.number({ style: 'international' })],
+    [/city|town/, () => faker.location.city()],
+    [/country/, () => faker.location.country()],
+    [/street|address/, () => faker.location.streetAddress()],
+    [/zip|postcode|postalcode/, () => faker.location.zipCode()],
+    [/company|organi[sz]ation/, () => faker.company.name()],
+    [/title|label|subject/, () => faker.commerce.productName()],
+    [/url|website|link/, () => faker.internet.url()],
+    [/name/, () => faker.person.fullName()]
+  ]
+  const generator = generators.find(([pattern]) => pattern.test(name))
+
+  return generator ? generator[1]() : null
 }
 
 const createBaseStringCandidate = (
@@ -641,6 +587,12 @@ const createFormattedStringCandidate = (
         ? null
         : faker.helpers.arrayElement(['FR', 'US', 'DE', 'ES', 'GB', 'IT'])
     case DomainPropertyStringFormat.Email: {
+      const email = faker.internet.email({ provider: 'example.com' }).toLowerCase()
+
+      if (email.length >= (minLength ?? 0) && email.length <= (maxLength ?? email.length)) {
+        return email
+      }
+
       const minimumLength = Math.max(minLength ?? 6, 6)
       const maximumLength = Math.max(maxLength ?? minimumLength, minimumLength)
       const domain = 'a.co'
@@ -734,135 +686,102 @@ const createFallbackStringCandidate = (minLength?: number, maxLength?: number): 
 
 const validateDomainFixturePropertyValue = (
   property: DomainProperty,
-  propertyValue: DomainFixturePropertyValueDraft | undefined,
-  propertyLabel: string,
-  errors: string[]
-) => {
-  if (!propertyValue?.enabled) {
-    if (!property.nullable) {
-      errors.push(`${propertyLabel} requires a value.`)
-    }
-
-    return
+  propertyValue: DomainFixturePropertyValueDraft | undefined
+): string | null => {
+  if (!propertyValue || isDraftPropertyValueMissing(propertyValue, property.type)) {
+    return property.nullable ? null : 'This property is required.'
   }
 
-  switch (getValueSlot(property.type)) {
-    case 'booleanValue':
-      if (propertyValue.booleanValue === null || propertyValue.booleanValue === undefined) {
-        errors.push(`${propertyLabel} expects a boolean value.`)
-        return
-      }
-      break
-    case 'decimalValue':
-      if (!isValidDecimal(propertyValue.decimalValue)) {
-        errors.push(`${propertyLabel} must contain a valid decimal value.`)
-        return
-      }
-      break
-    case 'integerValue':
-      if (!Number.isInteger(propertyValue.integerValue)) {
-        errors.push(`${propertyLabel} must contain a valid integer value.`)
-        return
-      }
-      break
-    case 'stringValue':
-      if (propertyValue.stringValue === null || propertyValue.stringValue === undefined) {
-        errors.push(`${propertyLabel} expects a ${getReadablePropertyType(property.type)} value.`)
-        return
-      }
-      break
-  }
-
-  validateTypedPropertyValue(property, propertyValue, propertyLabel, errors)
-
-  property.constraints.forEach((constraint) => {
-    validateDomainFixturePropertyConstraint(constraint, property, propertyValue, propertyLabel, errors)
-  })
-}
-
-const validateTypedPropertyValue = (
-  property: DomainProperty,
-  propertyValue: DomainFixturePropertyValueDraft,
-  propertyLabel: string,
-  errors: string[]
-) => {
   switch (property.type) {
+    case DomainPropertyType.Decimal:
+      if (!isValidDecimal(propertyValue.decimalValue)) {
+        return 'Enter a number, such as 12.5.'
+      }
+      break
+    case DomainPropertyType.Integer:
+      if (!Number.isInteger(propertyValue.integerValue)) {
+        return 'Enter a whole number.'
+      }
+      break
     case DomainPropertyType.Date:
       if (!isExactDate(propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must contain a valid date formatted as YYYY-MM-DD.`)
+        return 'Enter a date, such as 2026-03-14.'
       }
       break
     case DomainPropertyType.Datetime:
       if (!isValidDateTime(propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must contain a valid datetime value.`)
+        return 'Enter a date and a time.'
       }
       break
     case DomainPropertyType.Time:
       if (!isValidTime(propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must contain a valid time value.`)
+        return 'Enter a time, such as 09:30:00.'
       }
       break
     case DomainPropertyType.UUID:
       if (!isValidUuid(propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must contain a valid UUID.`)
+        return 'Enter a UUID, such as 3f2b8c1e-6d1a-4c59-9a55-0b7f4f1d2e90.'
       }
       break
     default:
       break
   }
+
+  for (const constraint of property.constraints) {
+    const error = validateDomainFixturePropertyConstraint(constraint, property, propertyValue)
+
+    if (error) {
+      return error
+    }
+  }
+
+  return null
 }
 
 const validateDomainFixturePropertyConstraint = (
   constraint: DomainPropertyConstraint,
   property: DomainProperty,
-  propertyValue: DomainFixturePropertyValueDraft,
-  propertyLabel: string,
-  errors: string[]
-) => {
+  propertyValue: DomainFixturePropertyValueDraft
+): string | null => {
+  const length = (propertyValue.stringValue ?? '').length
+  const limit = getDomainConstraintValue(constraint)
+
   switch (constraint.kind) {
     case DomainPropertyConstraintKind.Format:
-      if (constraint.format && !matchesStringFormat(constraint.format, propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must match the "${constraint.format}" format.`)
-      }
-      break
+      return constraint.format && !matchesStringFormat(constraint.format, propertyValue.stringValue ?? '')
+        ? `This is not a valid ${limit}.`
+        : null
     case DomainPropertyConstraintKind.MinLength:
-      if (constraint.integerValue !== null && constraint.integerValue !== undefined && (propertyValue.stringValue ?? '').length < constraint.integerValue) {
-        errors.push(`${propertyLabel} must contain at least ${constraint.integerValue} characters.`)
-      }
-      break
+      return typeof constraint.integerValue === 'number' && length < constraint.integerValue
+        ? `Use at least ${constraint.integerValue} characters. This value has ${length}.`
+        : null
     case DomainPropertyConstraintKind.MaxLength:
-      if (constraint.integerValue !== null && constraint.integerValue !== undefined && (propertyValue.stringValue ?? '').length > constraint.integerValue) {
-        errors.push(`${propertyLabel} must contain at most ${constraint.integerValue} characters.`)
-      }
-      break
+      return typeof constraint.integerValue === 'number' && length > constraint.integerValue
+        ? `Use ${constraint.integerValue} characters at most. This value has ${length}.`
+        : null
     case DomainPropertyConstraintKind.Pattern: {
       const regex = constraint.stringValue ? createRegExp(constraint.stringValue) : null
 
-      if (regex && !regex.test(propertyValue.stringValue ?? '')) {
-        errors.push(`${propertyLabel} must match the configured pattern.`)
-      }
-      break
+      return regex && !regex.test(propertyValue.stringValue ?? '')
+        ? `This value must match ${constraint.stringValue}.`
+        : null
     }
     case DomainPropertyConstraintKind.Min:
-      if (!matchesBoundaryConstraint(property, constraint, propertyValue, false)) {
-        errors.push(`${propertyLabel} is lower than the configured minimum.`)
-      }
-      break
+      return matchesBoundaryConstraint(property, constraint, propertyValue, false)
+        ? null
+        : `The lowest value allowed is ${limit}.`
     case DomainPropertyConstraintKind.Max:
-      if (!matchesBoundaryConstraint(property, constraint, propertyValue, true)) {
-        errors.push(`${propertyLabel} is higher than the configured maximum.`)
-      }
-      break
+      return matchesBoundaryConstraint(property, constraint, propertyValue, true)
+        ? null
+        : `The highest value allowed is ${limit}.`
     case DomainPropertyConstraintKind.Precision:
-      if (constraint.integerValue !== null && constraint.integerValue !== undefined && !isValidDecimalPrecision(propertyValue.decimalValue ?? '', constraint.integerValue)) {
-        errors.push(`${propertyLabel} must contain at most ${constraint.integerValue} digits.`)
-      }
-      break
+      return typeof constraint.integerValue === 'number' && !isValidDecimalPrecision(propertyValue.decimalValue ?? '', constraint.integerValue)
+        ? `Use ${constraint.integerValue} digits at most.`
+        : null
     case DomainPropertyConstraintKind.Scale:
-      if (constraint.integerValue !== null && constraint.integerValue !== undefined && !isValidDecimalScale(propertyValue.decimalValue ?? '', constraint.integerValue)) {
-        errors.push(`${propertyLabel} must contain at most ${constraint.integerValue} decimal places.`)
-      }
-      break
+      return typeof constraint.integerValue === 'number' && !isValidDecimalScale(propertyValue.decimalValue ?? '', constraint.integerValue)
+        ? `Use ${constraint.integerValue} decimal places at most.`
+        : null
   }
 }
 
@@ -878,34 +797,25 @@ const validateStringCandidate = (property: DomainProperty, candidate: string): b
 const validatePropertyValueSilently = (
   property: DomainProperty,
   propertyValue: DomainFixturePropertyValueDraft
-): boolean => {
-  const errors = [] as string[]
+): boolean => validateDomainFixturePropertyValue(property, propertyValue) === null
 
-  validateDomainFixturePropertyValue(property, propertyValue, 'Property', errors)
-
-  return errors.length === 0
-}
-
-const buildReverseAssociationCounts = (
+const buildTakenAssociationTargets = (
   projectFixtures: DomainFixtureList,
   currentFixtureId?: string | null
-): Map<string, number> => {
-  const reverseCounts = new Map<string, number>()
+): Map<string, string> => {
+  const takenTargets = new Map<string, string>()
 
   projectFixtures
     .filter(fixture => fixture.id !== currentFixtureId)
     .forEach((fixture) => {
       fixture.associationValues.forEach((associationValue) => {
-        if (!associationValue.association?.id || !associationValue.targetFixture?.id) {
-          return
+        if (associationValue.association?.id && associationValue.targetFixture?.id) {
+          takenTargets.set(`${associationValue.association.id}:${associationValue.targetFixture.id}`, fixture.name)
         }
-
-        const key = `${associationValue.association.id}:${associationValue.targetFixture.id}`
-        reverseCounts.set(key, (reverseCounts.get(key) ?? 0) + 1)
       })
     })
 
-  return reverseCounts
+  return takenTargets
 }
 
 const cloneDomainFixtureAssociationValue = (
@@ -952,42 +862,34 @@ const isDraftPropertyValueMissing = (
   propertyValue: DomainFixturePropertyValueDraft,
   propertyType: DomainPropertyType
 ): boolean => {
-  switch (getValueSlot(propertyType)) {
-    case 'booleanValue':
-      return propertyValue.booleanValue === null || propertyValue.booleanValue === undefined
-    case 'decimalValue':
-      return propertyValue.decimalValue === null || propertyValue.decimalValue === undefined
-    case 'integerValue':
-      return propertyValue.integerValue === null || propertyValue.integerValue === undefined
-    case 'stringValue':
-      return propertyValue.stringValue === null || propertyValue.stringValue === undefined
+  const value = propertyValue[getValueSlot(propertyType)]
+
+  return value === null || value === undefined || value === ''
+}
+
+const formatDomainFixtureValue = (
+  propertyValue?: Pick<DomainFixturePropertyValueDraft, DomainFixtureValueSlot> | null
+): string | null => {
+  if (!propertyValue) {
+    return null
   }
+
+  if (typeof propertyValue.booleanValue === 'boolean') {
+    return propertyValue.booleanValue ? 'Yes' : 'No'
+  }
+
+  if (typeof propertyValue.integerValue === 'number') {
+    return propertyValue.integerValue.toString()
+  }
+
+  const value = propertyValue.decimalValue ?? propertyValue.stringValue ?? ''
+
+  if (value.length === 0) {
+    return null
+  }
+
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? value.replace('T', ' ').replace(/:00$/, '') : value
 }
-
-const getDomainFixturePropertyLabel = (property: DomainProperty, index: number): string =>
-  property.name.trim().length > 0 ? `Property "${property.name}"` : `Property ${index + 1}`
-
-const getDomainFixtureAssociationLabel = (
-  associationValue: DomainFixtureAssociationValue,
-  index: number,
-  association?: DomainAssociation | null
-): string => {
-  const sourceName = association?.sourceName ?? associationValue.association.sourceName
-
-  return sourceName.trim().length > 0 ? `Association "${sourceName}"` : `Association ${index + 1}`
-}
-
-const getReadablePropertyType = (propertyType: DomainPropertyType): string => ({
-  [DomainPropertyType.Boolean]: 'boolean',
-  [DomainPropertyType.Date]: 'date',
-  [DomainPropertyType.Datetime]: 'datetime',
-  [DomainPropertyType.Decimal]: 'decimal',
-  [DomainPropertyType.Integer]: 'integer',
-  [DomainPropertyType.String]: 'string',
-  [DomainPropertyType.Text]: 'text',
-  [DomainPropertyType.Time]: 'time',
-  [DomainPropertyType.UUID]: 'UUID'
-}[propertyType])
 
 const getIntegerConstraintValue = (
   property: DomainProperty,
@@ -1291,12 +1193,16 @@ const clampLength = (value: number, maxLength: number, min: number, max: number)
   Math.max(min, Math.min(Math.min(value, maxLength), max))
 
 export {
+  buildTakenAssociationTargets,
   createDomainFixtureDraft,
   createEmptyDomainFixtureDraft,
-  createSuggestedDomainFixtureName,
+  formatDomainFixtureValue,
   getDomainEntityById,
+  getDomainFixtureAssociationKey,
+  getDomainFixturePropertyKey,
+  isDraftPropertyValueMissing,
   normalizeDomainFixtureDraft,
-  regenerateDomainFixturePropertyValue,
+  suggestDomainFixturePropertyValue,
   toCreateDomainFixtureRequest,
   toUpdateDomainFixtureRequest,
   validateDomainFixture

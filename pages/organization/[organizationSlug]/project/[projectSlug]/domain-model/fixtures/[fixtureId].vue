@@ -9,6 +9,9 @@
       :project-domain-model="projectDomainModel"
       :project-fixtures="projectFixtures"
       save-label="Save fixture"
+      :saving="saving"
+      :violations="violations"
+      @fixture-created="(fixture) => projectFixtures.push(fixture)"
       @submit="onSubmitted"
     >
       <template v-if="canWrite" #header-actions>
@@ -25,13 +28,16 @@ import {
   createDomainFixtureDraft,
   toUpdateDomainFixtureRequest
 } from '~/helpers/domainFixtures'
-import { formatApiErrorMessage } from '~/helpers/domainModel'
 import {
-  type BreadcrumbItems,
-  type DomainFixture,
-  type DomainEntityList,
-  type DomainFixtureDraft,
-  type DomainFixtureList
+  extractDomainViolations,
+  formatApiErrorMessage,
+  type DomainViolation
+} from '~/helpers/domainModel'
+import type {
+  DomainEntityList,
+  DomainFixture,
+  DomainFixtureDraft,
+  DomainFixtureList
 } from '~/types'
 
 definePageMeta({
@@ -49,98 +55,65 @@ const projectDomainModel = ref<DomainEntityList>((await $ketal.showProjectDomain
 const projectFixtures = ref<DomainFixtureList>((await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList)
 const fixture = (await $ketal.showFixture({ fixtureId: route.params.fixtureId as string })) as DomainFixture
 const domainFixture = ref<DomainFixtureDraft>(
-  createDomainFixtureDraft(fixture, project.value.id, projectDomainModel.value, projectFixtures.value)
+  createDomainFixtureDraft(fixture, project.value.id, projectDomainModel.value)
 )
+const saving = ref(false)
+const violations = ref<DomainViolation[]>([])
+
+const { breadcrumb, canWrite, pageTitle } = useProjectDomain(project, () => [
+  { text: 'Fixtures', href: $routes.projectFixtures(project.value) },
+  { text: domainFixture.value.name, href: $routes.projectFixture(project.value, route.params.fixtureId as string) }
+])
 
 useHead({
-  title: `${domainFixture.value.name} - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
+  title: pageTitle(domainFixture.value.name)
 })
 
-const canWrite = computed(() => !project.value.archived && (
-  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
-    !!project.value.organization &&
-    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
-  )
-))
-
 const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
+  saving.value = true
+
   try {
     const updatedFixture = (await $ketal.reviseFixture(
       toUpdateDomainFixtureRequest(submittedFixture, projectDomainModel.value)
     )) as DomainFixture
 
     projectFixtures.value = (await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList
-    domainFixture.value = createDomainFixtureDraft(updatedFixture, project.value.id, projectDomainModel.value, projectFixtures.value)
-
+    domainFixture.value = createDomainFixtureDraft(updatedFixture, project.value.id, projectDomainModel.value)
     ElNotification({
-      title: 'Fixture updated',
-      message: 'The fixture has been successfully updated',
+      title: 'Fixture saved',
+      message: `Your changes to "${updatedFixture.name}" are saved.`,
       type: 'success',
     })
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: formatApiErrorMessage(error, 'An error occurred while updating the fixture'),
-      type: 'error',
-    })
+    violations.value = extractDomainViolations(error)
+
+    if (violations.value.length === 0) {
+      ElNotification({
+        title: 'The fixture was not saved',
+        message: formatApiErrorMessage(error, 'Something went wrong while saving the fixture. Try again.'),
+        type: 'error',
+      })
+    }
+  } finally {
+    saving.value = false
   }
 }
 
 const onDeleted = async () => {
   try {
     await $ketal.deleteFixture({ fixtureId: route.params.fixtureId as string })
-
     ElNotification({
       title: 'Fixture deleted',
-      message: 'The fixture has been successfully deleted',
+      message: `"${domainFixture.value.name}" is gone.`,
       type: 'success',
     })
-
     await $router.push($routes.projectFixtures(project.value))
   } catch (error) {
     ElNotification({
-      title: 'An error occurred',
-      message: formatApiErrorMessage(error, 'An error occurred while deleting the fixture'),
+      title: 'The fixture was not deleted',
+      message: formatApiErrorMessage(error, 'Something went wrong while deleting the fixture. Try again.'),
       type: 'error',
     })
   }
 }
-
-const breadcrumb = computed((): BreadcrumbItems => {
-  const items = [] as BreadcrumbItems
-
-  if (project.value.organization) {
-    items.push({
-      text: project.value.organization.name,
-      href: $routes.organization(project.value.organization.slug),
-      disabled: false,
-    })
-  }
-
-  items.push({
-    text: project.value.title,
-    href: $routes.project(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Domain model',
-    href: $routes.projectDomainModel(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Fixtures',
-    href: $routes.projectFixtures(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: domainFixture.value.name,
-    href: $routes.projectFixture(project.value, route.params.fixtureId as string),
-    disabled: true,
-  })
-
-  return items
-})
 </script>

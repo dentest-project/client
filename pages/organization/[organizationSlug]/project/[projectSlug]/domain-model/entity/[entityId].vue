@@ -7,9 +7,16 @@
       :initial-value="domainEntity"
       :project-domain-model="projectDomainModel"
       save-label="Save entity"
+      :saving="saving"
+      :violations="violations"
       @submit="onSubmitted"
     >
       <template v-if="canWrite" #header-actions>
+        <AddFixtureButton
+          :label="`New ${domainEntity.name} fixture`"
+          plain
+          :to="$routes.projectFixtureCreate(project, params.entityId as string)"
+        />
         <DeleteButton label="Delete entity" @deleted="onDeleted" />
       </template>
     </DomainEntityEditor>
@@ -21,14 +28,15 @@ import type { KetalProject } from '~/api/ketal'
 import { ElNotification } from 'element-plus'
 import {
   createDomainEntityDraft,
+  extractDomainViolations,
   formatApiErrorMessage,
-  toUpdateDomainEntityRequest
+  toUpdateDomainEntityRequest,
+  type DomainViolation
 } from '~/helpers/domainModel'
-import {
-  type BreadcrumbItems,
-  type DomainEntity,
-  type DomainEntityDraft,
-  type DomainEntityList
+import type {
+  DomainEntity,
+  DomainEntityDraft,
+  DomainEntityList
 } from '~/types'
 
 definePageMeta({
@@ -53,88 +61,63 @@ if (!matchedEntity) {
 }
 
 const domainEntity = ref<DomainEntityDraft>(createDomainEntityDraft(matchedEntity, project.value.id))
+const saving = ref(false)
+const violations = ref<DomainViolation[]>([])
+
+const { breadcrumb, canWrite, pageTitle } = useProjectDomain(project, () => [
+  { text: domainEntity.value.name, href: $routes.projectDomainEntity(project.value, params.entityId as string) }
+])
 
 useHead({
-  title: `${domainEntity.value.name} - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
+  title: pageTitle(domainEntity.value.name)
 })
 
-const canWrite = computed(() => !project.value.archived && (
-  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
-    !!project.value.organization &&
-    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
-  )
-))
-
 const onSubmitted = async (submittedEntity: DomainEntityDraft) => {
+  saving.value = true
+
   try {
     const updatedEntity = (await $ketal.remodelDomainEntity(toUpdateDomainEntityRequest(submittedEntity))) as DomainEntity
 
     domainEntity.value = createDomainEntityDraft(updatedEntity, project.value.id)
     projectDomainModel.value = (await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList
-
     ElNotification({
-      title: 'Entity updated',
-      message: 'The entity has been successfully updated',
+      title: 'Entity saved',
+      message: `Your changes to ${updatedEntity.name} are saved.`,
       type: 'success',
     })
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: formatApiErrorMessage(error, 'An error occurred while updating the entity'),
-      type: 'error',
-    })
+    violations.value = extractDomainViolations(error)
+
+    if (violations.value.length === 0 || !isInvalidEntity(error)) {
+      violations.value = []
+      ElNotification({
+        title: 'The entity was not saved',
+        message: formatApiErrorMessage(error, 'Something went wrong while saving the entity. Try again.'),
+        type: 'error',
+      })
+    }
+  } finally {
+    saving.value = false
   }
 }
+
+const isInvalidEntity = (error: unknown): boolean => (error as { message?: string } | null)?.message === 'InvalidDomainEntity'
 
 const onDeleted = async () => {
   try {
     await $ketal.deleteDomainEntity({ domainEntityId: params.entityId as string })
-
     ElNotification({
       title: 'Entity deleted',
-      message: 'The entity has been successfully deleted',
+      message: `${domainEntity.value.name} is no longer part of the domain model.`,
       type: 'success',
     })
-
     await $router.push($routes.projectDomainModel(project.value))
   } catch (error) {
     ElNotification({
-      title: 'An error occurred',
-      message: formatApiErrorMessage(error, 'An error occurred while deleting the entity'),
+      title: 'The entity was not deleted',
+      message: formatApiErrorMessage(error, 'Something went wrong while deleting the entity. Try again.'),
       type: 'error',
     })
   }
 }
-
-const breadcrumb = computed((): BreadcrumbItems => {
-  const items = [] as BreadcrumbItems
-
-  if (project.value.organization) {
-    items.push({
-      text: project.value.organization.name,
-      href: $routes.organization(project.value.organization.slug),
-      disabled: false,
-    })
-  }
-
-  items.push({
-    text: project.value.title,
-    href: $routes.project(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Domain model',
-    href: $routes.projectDomainModel(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: domainEntity.value.name,
-    href: $routes.projectDomainEntity(project.value, params.entityId),
-    disabled: true,
-  })
-
-  return items
-})
 </script>

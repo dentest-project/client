@@ -9,6 +9,9 @@
       :project-domain-model="projectDomainModel"
       :project-fixtures="projectFixtures"
       save-label="Create fixture"
+      :saving="saving"
+      :violations="violations"
+      @fixture-created="(fixture) => projectFixtures.push(fixture)"
       @submit="onSubmitted"
     />
   </el-main>
@@ -21,13 +24,16 @@ import {
   createEmptyDomainFixtureDraft,
   toCreateDomainFixtureRequest
 } from '~/helpers/domainFixtures'
-import { formatApiErrorMessage } from '~/helpers/domainModel'
 import {
-  type BreadcrumbItems,
-  type DomainFixture,
-  type DomainEntityList,
-  type DomainFixtureDraft,
-  type DomainFixtureList
+  extractDomainViolations,
+  formatApiErrorMessage,
+  type DomainViolation
+} from '~/helpers/domainModel'
+import type {
+  DomainEntityList,
+  DomainFixture,
+  DomainFixtureDraft,
+  DomainFixtureList
 } from '~/types'
 
 definePageMeta({
@@ -45,21 +51,23 @@ const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
 const projectDomainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
 const projectFixtures = ref<DomainFixtureList>((await $ketal.listProjectFixtures({ projectId: project.value.id })) as DomainFixtureList)
 const domainFixture = ref<DomainFixtureDraft>(
-  createEmptyDomainFixtureDraft(project.value.id, projectDomainModel.value, projectFixtures.value, entityId?.toString())
+  createEmptyDomainFixtureDraft(project.value.id, projectDomainModel.value, entityId?.toString())
 )
+const saving = ref(false)
+const violations = ref<DomainViolation[]>([])
+
+const { breadcrumb, canWrite, pageTitle } = useProjectDomain(project, () => [
+  { text: 'Fixtures', href: $routes.projectFixtures(project.value) },
+  { text: 'New fixture', href: $routes.projectFixtureCreate(project.value) }
+])
 
 useHead({
-  title: `New fixture - ${project.value.title}${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
+  title: pageTitle('New fixture')
 })
 
-const canWrite = computed(() => !project.value.archived && (
-  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
-    !!project.value.organization &&
-    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
-  )
-))
-
 const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
+  saving.value = true
+
   try {
     const createdFixture = (await $ketal.createFixture(
       toCreateDomainFixtureRequest(submittedFixture, projectDomainModel.value)
@@ -67,55 +75,22 @@ const onSubmitted = async (submittedFixture: DomainFixtureDraft) => {
 
     ElNotification({
       title: 'Fixture created',
-      message: 'The fixture has been successfully created',
+      message: `"${createdFixture.name}" has been created.`,
       type: 'success',
     })
-
-    await $router.push($routes.projectFixture(project.value, createdFixture.id as string))
+    await $router.push($routes.projectFixtures(project.value))
   } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: formatApiErrorMessage(error, 'An error occurred while creating the fixture'),
-      type: 'error',
-    })
+    violations.value = extractDomainViolations(error)
+
+    if (violations.value.length === 0) {
+      ElNotification({
+        title: 'The fixture was not created',
+        message: formatApiErrorMessage(error, 'Something went wrong while creating the fixture. Try again.'),
+        type: 'error',
+      })
+    }
+  } finally {
+    saving.value = false
   }
 }
-
-const breadcrumb = computed((): BreadcrumbItems => {
-  const items = [] as BreadcrumbItems
-
-  if (project.value.organization) {
-    items.push({
-      text: project.value.organization.name,
-      href: $routes.organization(project.value.organization.slug),
-      disabled: false,
-    })
-  }
-
-  items.push({
-    text: project.value.title,
-    href: $routes.project(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Domain model',
-    href: $routes.projectDomainModel(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Fixtures',
-    href: $routes.projectFixtures(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'New fixture',
-    href: $routes.projectFixtureCreate(project.value),
-    disabled: true,
-  })
-
-  return items
-})
 </script>

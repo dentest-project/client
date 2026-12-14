@@ -1,122 +1,122 @@
 <template>
-  <el-card class="DomainFixtureAssociationField-card">
-    <template #header>
-      <div class="DomainFixtureAssociationField-header">
-        <div>
-          <h3 class="DomainFixtureAssociationField-title">{{ association.sourceName }}</h3>
-          <div class="DomainFixtureAssociationField-meta">
-            <span>{{ sourceCardinalityLabel }}</span>
-            <span>to {{ association.targetEntity?.name ?? 'Unknown entity' }}</span>
-            <span>{{ targetCardinalityLabel }}</span>
-          </div>
-        </div>
+  <div class="DomainFixtureField" :class="{ 'DomainField--invalid': !!error }" :data-invalid="error ? 'true' : undefined">
+    <div class="DomainFixtureField-heading">
+      <label :for="canWrite ? inputId : undefined" class="DomainFixtureField-name">{{ association.sourceName }}</label>
+      <span class="DomainFixtureField-meta">{{ meta }}</span>
+    </div>
+    <div class="DomainFixtureField-body">
+      <div v-if="canWrite" class="DomainFixtureField-control">
+        <el-select
+          :id="inputId"
+          :clearable="!isRequired"
+          :disabled="targetFixtures.length === 0"
+          filterable
+          :model-value="isMultiple ? selectedFixtureIds : (selectedFixtureIds[0] ?? '')"
+          :multiple="isMultiple"
+          :placeholder="placeholder"
+          @update:model-value="onSelectionUpdated"
+        >
+          <el-option
+            v-for="fixture in targetFixtures"
+            :key="fixture.id as string"
+            :disabled="!!takenBy(fixture.id as string)"
+            :label="fixture.name"
+            :value="fixture.id as string"
+          >
+            <span>{{ fixture.name }}</span>
+            <span v-if="takenBy(fixture.id as string)" class="DomainFixtureAssociationField-taken">
+              already linked to {{ takenBy(fixture.id as string) }}
+            </span>
+          </el-option>
+        </el-select>
+        <el-button
+          class="DomainFixtureAssociationField-create"
+          :icon="Plus"
+          :type="targetFixtures.length === 0 ? 'primary' : undefined"
+          :plain="targetFixtures.length === 0"
+          @click="$emit('create')"
+        >
+          New {{ targetEntityName }}
+        </el-button>
       </div>
-    </template>
-    <p class="DomainFixtureAssociationField-description">
-      {{ association.description?.trim().length ? association.description : 'No description yet.' }}
-    </p>
-    <div v-if="canWrite && targetFixtures.length === 0" class="DomainFixtureAssociationField-emptyState">
-      No compatible target fixture is available yet.
+      <div v-else-if="associationValues.length > 0" class="DomainFixtureField-static">
+        {{ associationValues.map(associationValue => associationValue.targetFixture.name).join(', ') }}
+      </div>
+      <div v-else class="DomainFixtureField-static DomainFixtureField-static--empty">None</div>
+      <p v-if="error" class="DomainField-error" role="alert">{{ error }}</p>
+      <p v-else-if="association.description?.trim().length" class="DomainField-hint">{{ association.description }}</p>
     </div>
-    <el-select
-      v-else-if="canWrite && association.sourceCardinality !== DomainAssociationCardinality.Many"
-      :clearable="association.sourceCardinality === DomainAssociationCardinality.EventuallyOne"
-      :model-value="selectedFixtureId"
-      class="DomainFixtureAssociationField-fullWidth"
-      filterable
-      placeholder="Select fixture"
-      @update:model-value="onSingleSelectionUpdated"
-    >
-      <el-option
-        v-for="fixture in targetFixtures"
-        :key="fixture.id"
-        :label="fixture.name"
-        :value="fixture.id"
-      />
-    </el-select>
-    <el-select
-      v-else-if="canWrite"
-      :model-value="selectedFixtureIds"
-      class="DomainFixtureAssociationField-fullWidth"
-      collapse-tags
-      collapse-tags-tooltip
-      filterable
-      multiple
-      placeholder="Select fixtures"
-      @update:model-value="onMultipleSelectionUpdated"
-    >
-      <el-option
-        v-for="fixture in targetFixtures"
-        :key="fixture.id"
-        :label="fixture.name"
-        :value="fixture.id"
-      />
-    </el-select>
-    <div v-else-if="associationValues.length > 0" class="DomainFixtureAssociationField-selection">
-      <el-tag
-        v-for="associationValue in associationValues"
-        :key="associationValue.targetFixture.id"
-        effect="plain"
-      >
-        {{ associationValue.targetFixture.name }}
-      </el-tag>
-    </div>
-    <div v-else class="DomainFixtureAssociationField-emptyState">
-      {{ canWrite ? 'No target fixture selected.' : 'No target fixture.' }}
-    </div>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { Plus } from '@element-plus/icons-vue'
 import {
   DomainAssociationCardinality,
   type DomainAssociation,
   type DomainFixtureAssociationValue,
   type DomainFixtureList
 } from '~/types'
-import { getDomainAssociationCardinalityLabel } from '~/helpers/domainModel'
+import { describeDomainRelationQuantity } from '~/helpers/domainModel'
 
 const props = defineProps<{
   association: DomainAssociation,
   associationValues: DomainFixtureAssociationValue[],
   canWrite: boolean,
-  projectFixtures: DomainFixtureList
+  error?: string | null,
+  projectFixtures: DomainFixtureList,
+  takenTargets: Map<string, string>
 }>()
 
-const emit = defineEmits(['update:associationValues'])
+const emit = defineEmits<{
+  create: [],
+  'update:associationValues': [values: DomainFixtureAssociationValue[]]
+}>()
 
-const sourceCardinalityLabel = computed(() => `From ${getDomainAssociationCardinalityLabel(props.association.sourceCardinality)}`)
-const targetCardinalityLabel = computed(() => `Target ${getDomainAssociationCardinalityLabel(props.association.targetCardinality)}`)
+const inputId = useId()
+
+const targetEntityName = computed(() => props.association.targetEntity?.name ?? 'fixture')
+
+const isMultiple = computed(() => props.association.sourceCardinality === DomainAssociationCardinality.Many)
+
+const isRequired = computed(() => props.association.sourceCardinality === DomainAssociationCardinality.One)
+
+const meta = computed(() => [
+  `${describeDomainRelationQuantity(props.association.sourceCardinality)} ${targetEntityName.value}`,
+  ...(isRequired.value ? [] : ['Optional'])
+].join(' · ').replace(/^./, letter => letter.toLocaleUpperCase()))
+
 const targetFixtures = computed(() => props.projectFixtures
-  .filter(fixture => fixture.entity.id === props.association.targetEntity?.id)
+  .filter(fixture => !!fixture.id && fixture.entity.id === props.association.targetEntity?.id)
   .sort((left, right) => left.name.localeCompare(right.name)))
-const selectedFixtureId = computed(() => props.associationValues[0]?.targetFixture.id)
-const selectedFixtureIds = computed(() => props.associationValues.map(associationValue => associationValue.targetFixture.id))
 
-const onSingleSelectionUpdated = (fixtureId?: string | null) => {
-  if (!fixtureId) {
-    emit('update:associationValues', [])
-    return
+const placeholder = computed(() => {
+  if (targetFixtures.value.length === 0) {
+    return `No ${targetEntityName.value} fixture yet`
   }
 
-  emit('update:associationValues', [createAssociationValue(fixtureId)])
-}
+  return isRequired.value ? `Choose a ${targetEntityName.value} fixture` : 'None'
+})
 
-const onMultipleSelectionUpdated = (fixtureIds: string[]) => {
+const selectedFixtureIds = computed(() => props.associationValues.map(associationValue => associationValue.targetFixture.id))
+
+const takenBy = (fixtureId: string): string | null =>
+  props.association.targetCardinality === DomainAssociationCardinality.Many
+    ? null
+    : props.takenTargets.get(`${props.association.id}:${fixtureId}`) ?? null
+
+const onSelectionUpdated = (selection?: string | string[] | null) => {
+  const fixtureIds = Array.isArray(selection) ? selection : (selection ? [selection] : [])
+
   emit('update:associationValues', fixtureIds.map(createAssociationValue))
 }
 
 const createAssociationValue = (fixtureId: string): DomainFixtureAssociationValue => {
   const existingValue = props.associationValues.find(associationValue => associationValue.targetFixture.id === fixtureId)
-
-  if (existingValue) {
-    return cloneAssociationValue(existingValue)
-  }
-
   const targetFixture = props.projectFixtures.find(candidate => candidate.id === fixtureId)
 
   return {
-    id: null,
+    id: existingValue?.id ?? null,
     association: {
       id: props.association.id as string,
       sourceName: props.association.sourceName,
@@ -130,7 +130,7 @@ const createAssociationValue = (fixtureId: string): DomainFixtureAssociationValu
     },
     targetFixture: {
       id: fixtureId,
-      name: targetFixture?.name ?? 'Unknown fixture',
+      name: targetFixture?.name ?? existingValue?.targetFixture.name ?? 'Unknown fixture',
       entity: targetFixture?.entity
         ? {
             id: targetFixture.entity.id,
@@ -140,71 +140,18 @@ const createAssociationValue = (fixtureId: string): DomainFixtureAssociationValu
     }
   }
 }
-
-const cloneAssociationValue = (associationValue: DomainFixtureAssociationValue): DomainFixtureAssociationValue => ({
-  id: associationValue.id ?? null,
-  association: {
-    id: associationValue.association.id,
-    sourceName: associationValue.association.sourceName,
-    targetName: associationValue.association.targetName,
-    targetEntity: associationValue.association.targetEntity
-      ? {
-          id: associationValue.association.targetEntity.id,
-          name: associationValue.association.targetEntity.name
-        }
-      : null
-  },
-  targetFixture: {
-    id: associationValue.targetFixture.id,
-    name: associationValue.targetFixture.name,
-    entity: associationValue.targetFixture.entity
-      ? {
-          id: associationValue.targetFixture.entity.id,
-          name: associationValue.targetFixture.entity.name
-        }
-      : undefined
-  }
-})
 </script>
 
 <style scoped>
-.DomainFixtureAssociationField-card {
-  height: 100%;
-}
-
-.DomainFixtureAssociationField-description {
-  color: var(--el-text-color-secondary);
-  line-height: 1.5;
-  margin: 0 0 1rem;
-  white-space: pre-line;
-}
-
-.DomainFixtureAssociationField-emptyState {
-  color: var(--el-text-color-secondary);
-  min-height: 2.5rem;
-}
-
-.DomainFixtureAssociationField-fullWidth {
-  width: 100%;
-}
-
-.DomainFixtureAssociationField-meta {
-  color: var(--el-text-color-secondary);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 0.35rem;
-}
-
-.DomainFixtureAssociationField-selection {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.DomainFixtureAssociationField-title {
-  font-size: 1.05rem;
-  font-weight: 600;
+.DomainFixtureAssociationField-create {
+  flex: none;
   margin: 0;
+}
+
+.DomainFixtureAssociationField-taken {
+  color: var(--el-text-color-secondary);
+  float: right;
+  font-size: 0.8125rem;
+  margin-left: 1rem;
 }
 </style>

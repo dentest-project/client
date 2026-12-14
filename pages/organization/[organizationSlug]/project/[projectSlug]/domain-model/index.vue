@@ -29,10 +29,7 @@
 
 <script setup async lang="ts">
 import type { KetalProject } from '~/api/ketal'
-import {
-  type BreadcrumbItems,
-  type DomainEntityList
-} from '~/types'
+import type { DomainEntityList } from '~/types'
 
 definePageMeta({
   auth: false
@@ -47,41 +44,10 @@ const project = ref<KetalProject>(await $ketal.showProjectWithOrganization({
 }))
 const domainModel = ref<DomainEntityList>((await $ketal.showProjectDomainModel({ projectId: project.value.id })) as DomainEntityList)
 
+const { breadcrumb, canWrite } = useProjectDomain(project)
+
 useHead({
   title: `${project.value.title} domain model${project.value.organization ? ` - ${project.value.organization.name}` : ''} | Dentest`
-})
-
-const canWrite = computed(() => !project.value.archived && (
-  project.value.permissions.some(permission => permission === 'admin' || permission === 'write') || (
-    !!project.value.organization &&
-    project.value.organization.permissions.some(permission => permission === 'admin' || permission === 'project_write')
-  )
-))
-
-const breadcrumb = computed((): BreadcrumbItems => {
-  const items = [] as BreadcrumbItems
-
-  if (project.value.organization) {
-    items.push({
-      text: project.value.organization.name,
-      href: $routes.organization(project.value.organization.slug),
-      disabled: false,
-    })
-  }
-
-  items.push({
-    text: project.value.title,
-    href: $routes.project(project.value),
-    disabled: false,
-  })
-
-  items.push({
-    text: 'Domain model',
-    href: $routes.projectDomainModel(project.value),
-    disabled: true,
-  })
-
-  return items
 })
 </script>
 
