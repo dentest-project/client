@@ -1,49 +1,78 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" title="Update the step">
-      <div class="UpdateStepDialog-inputs">
-        <div class="UpdateStepDialog-adverb">
-          {{ step.type.charAt(0).toUpperCase() + step.type.slice(1) }}
-        </div>
-        <div class="UpdateStepDialog-parts">
-          <div v-for="(part, i) in parts" class="UpdateStepDialog-input">
-            <el-input v-model="parts[i].content" :class="`UpdateStepDialog-input--${part.type}`" />
-            <div v-if="part.type === StepPartType.Param">
-              <ContentChoicesInput v-if="part.strategy === ContentStrategy.Choices" v-model="parts[i].choices" :key="step.id" />
-              <ContentFakeDataTypeSelector
-                v-else-if="part.strategy === ContentStrategy.FakeData"
-                v-model="parts[i].fakeDataType"
+    <el-dialog
+      class="StepDialog"
+      :model-value="modelValue"
+      title="Edit step"
+      width="min(46rem, calc(100vw - 2rem))"
+      @update:model-value="onDialogStatusChanged"
+    >
+      <StepDialogSection title="Sentence" hint="The new wording applies to every scenario that uses this step.">
+        <div class="StepDialog-sentence">
+          <span class="StepDialog-keyword StepDialog-keyword--fixed">{{ keywordOf(step.type) }}</span>
+          <div class="StepDialog-parts">
+            <div v-for="(part, i) in parts" :key="part.id" :class="['StepDialog-part', `StepDialog-part--${part.type}`]">
+              <el-input
+                v-model="parts[i].content"
+                :aria-label="part.type === StepPartType.Param ? 'Parameter name' : 'Sentence'"
               />
-              <ContentFixtureElementSelector
-                v-else-if="part.strategy === ContentStrategy.FixtureElement"
-                v-model="parts[i].fixtureElement"
-                :entities="entities"
-              />
-              <ContentStrategySelector
-                v-model="parts[i].strategy"
-                :with-row-id="false"
-                @update:model-value="(newStrategy) => onStrategyUpdate(i, newStrategy)"
-              />
+              <template v-if="part.type === StepPartType.Param">
+                <span class="StepDialog-partLabel">Filled with</span>
+                <ContentStrategySelector
+                  v-model="parts[i].strategy"
+                  :with-row-id="false"
+                  @update:model-value="(newStrategy) => onStrategyUpdate(i, newStrategy)"
+                />
+                <ContentChoicesInput v-if="part.strategy === ContentStrategy.Choices" :key="step.id" v-model="parts[i].choices" />
+                <ContentFakeDataTypeSelector
+                  v-else-if="part.strategy === ContentStrategy.FakeData"
+                  v-model="parts[i].fakeDataType"
+                />
+                <ContentFixtureElementSelector
+                  v-else-if="part.strategy === ContentStrategy.FixtureElement"
+                  v-model="parts[i].fixtureElement"
+                  :entities="entities"
+                />
+              </template>
             </div>
           </div>
         </div>
-      </div>
-      <div v-if="step.extraParamType === StepParamType.Table" class="UpdateStepDialog-tableStepParam">
-        <el-button v-if="extraParamTemplate === null" size="small" @click="onExtraParamTemplateRequest">
-          Add data template
-        </el-button>
-        <TableParamTemplate v-else v-model="extraParamTemplate" :entities="entities" />
-      </div>
-      <div class="UpdateStepDialog-tags">
-        <TagsSelector v-model="tags" :project="project" />
-        <div class="UpdateStepDialog-tagsDescription">
-          Use tags to classify your steps, in order to retrieve them easily while designing scenarios
+        <div class="StepDialog-preview">
+          <span class="StepDialog-previewLabel">Reads as</span>
+          <StepSentence :keyword="keywordOf(step.type)" :parts="parts" />
         </div>
-      </div>
-      <div class="UpdateStepDialog-actions">
-        <el-button @click.stop="onSubmit" :disabled="!isSubmitEnabled || !fixtureElementsChosen">Update the scenario step</el-button>
-        <DeleteButton label="Delete the scenario step" @deleted="onDelete" />
-      </div>
+      </StepDialogSection>
+      <StepDialogSection
+        v-if="step.extraParamType === StepParamType.Table"
+        title="Data table"
+        hint="A template fixes the columns of the table and how each is filled."
+      >
+        <el-button v-if="extraParamTemplate === null" size="small" @click="onExtraParamTemplateRequest">
+          Add a column template
+        </el-button>
+        <div v-else class="StepDialog-template">
+          <TableParamTemplate v-model="extraParamTemplate" :entities="entities" />
+        </div>
+      </StepDialogSection>
+      <StepDialogSection title="Tags" hint="Tags help filter the steps library.">
+        <TagsSelector v-model="tags" :project="project" />
+      </StepDialogSection>
+      <template #footer>
+        <div class="StepDialog-footer">
+          <div class="StepDialog-footerStart">
+            <DeleteButton label="Delete step" @deleted="onDelete" />
+          </div>
+          <el-button @click="onDialogStatusChanged(false)">Cancel</el-button>
+          <el-button
+            type="primary"
+            :loading="!isSubmitEnabled"
+            :disabled="!hasSentence || !fixtureElementsChosen"
+            @click.stop="onSubmit"
+          >
+            Save step
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </client-only>
 </template>
@@ -55,6 +84,7 @@ import {
   isKetalJsonRpcError,
 } from '~/api/ketal'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
+import { keywordOf } from '~/helpers/stepLibrary'
 import { toStepPartInput, toStepTableColumns } from '~/helpers/stepInputs'
 import {
   type Step,
@@ -75,11 +105,22 @@ const featureFixtures = useFeatureFixtures()
 
 const emit = defineEmits(['update:modelValue', 'updated', 'deleted'])
 
-const parts = ref<StepPart[]>([...props.step.parts])
+const partsOf = (step: Step): StepPart[] => step.parts.map((part) => ({
+  ...part,
+  choices: part.choices ? [...part.choices] : part.choices,
+}))
+
+const templateOf = (step: Step) => step.extraParamTemplate
+  ? step.extraParamTemplate.map((column) => ({ ...column }))
+  : null
+
+const parts = ref<StepPart[]>(partsOf(props.step))
 const tags = ref([...props.step.tags])
-const extraParamTemplate = ref(props.step.extraParamTemplate ?? null)
+const extraParamTemplate = ref(templateOf(props.step))
 
 const isSubmitEnabled = ref(true)
+
+const hasSentence = computed(() => parts.value.every((part) => part.content.trim() !== ''))
 
 const onDialogStatusChanged = (e: boolean) => {
   emit('update:modelValue', e)
@@ -121,7 +162,7 @@ const onSubmit = async () => {
 
     ElNotification({
       title: 'Step updated',
-      message: 'The scenario step has been successfully updated.',
+      message: 'Every scenario using the step now shows the new wording',
       type: 'success',
     })
 
@@ -132,13 +173,13 @@ const onSubmit = async () => {
     if (isKetalJsonRpcError(error) && error.code === RewriteStepErrorCode.StepPartUsedInScenarios) {
       ElNotification({
         title: 'Parameter in use',
-        message: 'A removed parameter is still used in scenarios',
+        message: 'A parameter you removed is still filled in some scenarios',
         type: 'error',
       })
     } else {
       ElNotification({
         title: 'An error occurred',
-        message: 'An error occurred while updating the scenario step',
+        message: 'The step could not be saved',
         type: 'error',
       })
     }
@@ -153,7 +194,7 @@ const onDelete = async () => {
 
     ElNotification({
       title: 'Step deleted',
-      message: 'The scenario step has been successfully deleted.',
+      message: 'The step has left the steps library',
       type: 'success',
     })
 
@@ -162,66 +203,16 @@ const onDelete = async () => {
   } catch (error) {
     ElNotification({
       title: 'An error occurred',
-      message: 'An error occurred while deleting the scenario step',
+      message: 'The step could not be deleted',
       type: 'error',
     })
   }
 }
 
 watch(props, () => {
-  parts.value = props.step.parts
-  tags.value = props.step.tags
-  extraParamTemplate.value = props.step.extraParamTemplate ?? null
+  parts.value = partsOf(props.step)
+  tags.value = [...props.step.tags]
+  extraParamTemplate.value = templateOf(props.step)
 })
 </script>
 
-<style>
-.UpdateStepDialog-inputs {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.UpdateStepDialog-adverb {
-  padding-top: 7px;
-  width: 50px;
-}
-
-.UpdateStepDialog-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 0;
-}
-
-.UpdateStepDialog-input {
-  flex: 1 0 calc(20% - 0.5rem);
-  min-width: 160px;
-  text-align: center;
-}
-
-.UpdateStepDialog-input .el-input, .UpdateStepDialog-input .el-input input {
-  width: 100%;
-}
-
-.UpdateStepDialog-input--param input {
-  color: var(--el-color-primary);
-  font-weight: bold;
-}
-
-.UpdateStepDialog-tags {
-  margin-top: 4rem;
-}
-
-.UpdateStepDialog-tagsDescription {
-  font-size: 0.8rem;
-  font-style: italic;
-  color: var(--el-color-info);
-}
-
-.UpdateStepDialog-actions {
-  margin-top: 2rem;
-}
-</style>

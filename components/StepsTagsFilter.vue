@@ -1,9 +1,15 @@
 <template>
   <TagChip
     v-for="tag in tags"
+    :key="tag.id"
     :tag="tag"
     :outline="!displayTagAsSelected(tag)"
     :hoverable="true"
+    role="button"
+    tabindex="0"
+    :aria-pressed="displayTagAsSelected(tag)"
+    @keydown.enter.prevent="() => onTagClicked(tag)"
+    @keydown.space.prevent="() => onTagClicked(tag)"
     @click="() => onTagClicked(tag)"
   />
 </template>
@@ -23,7 +29,7 @@ const tags = ref<Tag[]>([])
 const emit = defineEmits(['update:modelValue'])
 
 const displayTagAsSelected = (tag: Tag) => {
-  return props.modelValue.length === 0 || props.modelValue.map(t => t.id).includes(tag.id)
+  return props.modelValue.map(t => t.id).includes(tag.id)
 }
 
 const onTagClicked = (tag: Tag) => {

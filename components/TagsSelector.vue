@@ -2,8 +2,8 @@
   <client-only>
     <el-select-v2
       class="TagsSelector"
-      label="Select tags"
-      placeholder="Select tags"
+      aria-label="Tags"
+      placeholder="Add tags"
       :model-value="selectValue"
       :options="allTags.map(tag => ({ value: tag.id, label: tag.name, color: tag.color, selected: selectValue.some((v) => v === tag.id) }))"
       filterable

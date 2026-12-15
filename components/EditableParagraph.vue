@@ -1,17 +1,23 @@
 <template>
-  <div v-if="mode === Mode.View" class="EditableParagraph" :class="editable ? 'EditableParagraph--editable' : ''" @click="onParagraphClicked">
-    <div v-for="(line, index) in lines" :key="index">
-      {{ line }}
-    </div>
-  </div>
+  <component
+    :is="editable ? 'button' : 'div'"
+    v-if="mode === Mode.View"
+    :type="editable ? 'button' : undefined"
+    :class="['EditableParagraph', editable && 'EditableParagraph--editable', isEmpty && 'EditableParagraph--empty']"
+    :title="editable ? `Edit: ${placeholder.toLowerCase()}` : undefined"
+    @click="onParagraphClicked"
+  >
+    <span v-for="(line, index) in lines" :key="index" class="EditableParagraph-line">{{ line }}</span>
+  </component>
   <el-input
     v-else
+    ref="input"
     class="EditableParagraph-textarea"
     :autosize="{ minRows: 3 }"
     type="textarea"
     :placeholder="placeholder"
+    :aria-label="placeholder"
     :model-value="modelValue"
-    autofocus
     @update:model-value="onChanged"
     @blur="onInputBlur"
   />
@@ -31,6 +37,9 @@ const props = defineProps<{
 }>()
 
 const mode = ref(Mode.View)
+const input = ref<{ focus: () => void } | null>(null)
+
+const isEmpty = computed(() => props.modelValue.trim().length === 0)
 
 let initialValue: string
 
@@ -60,6 +69,7 @@ const onInputBlur = () => {
 const onParagraphClicked = () => {
   if (props.editable) {
     mode.value = Mode.Edit
+    nextTick(() => input.value?.focus())
   }
 }
 
@@ -85,18 +95,51 @@ watch(() => props.modelValue, (newValue) => {
 </script>
 
 <style scoped>
-.EditableParagraph,
-.EditableParagraph-textarea :deep(textarea) {
-  padding: 1rem;
+.EditableParagraph {
+  background: none;
+  border: 0;
+  border-radius: var(--el-border-radius-base);
+  color: inherit;
+  display: block;
+  font: inherit;
+  line-height: 1.55;
+  max-width: 72ch;
+  padding: 0;
+  text-align: left;
 }
 
-.EditableParagraph--editable:hover,
-.EditableParagraph-textarea :deep(textarea) {
-  background-color: var(--el-color-primary-light-9);
-  color: inherit;
+.EditableParagraph-line {
+  display: block;
+  min-height: 1.55em;
+  overflow-wrap: anywhere;
+}
+
+.EditableParagraph--editable {
+  cursor: text;
+  margin: -0.375rem -0.5rem;
+  padding: 0.375rem 0.5rem;
+  width: calc(100% + 1rem);
+}
+
+.EditableParagraph--empty {
+  color: var(--el-text-color-placeholder);
 }
 
 .EditableParagraph--editable:hover {
-  cursor: pointer;
+  background-color: var(--el-fill-color-light);
+}
+
+.EditableParagraph--editable:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.EditableParagraph-textarea {
+  max-width: 72ch;
+}
+
+.EditableParagraph-textarea :deep(textarea) {
+  font: inherit;
+  line-height: 1.55;
 }
 </style>

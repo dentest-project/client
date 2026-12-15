@@ -2,26 +2,31 @@
   <table class="TableForm">
     <thead v-if="headers">
       <tr>
-        <th v-for="header in headers">{{ header }}</th>
+        <th v-for="(header, i) in headers" :key="i">{{ header }}</th>
         <th />
       </tr>
     </thead>
     <tbody>
       <tr v-if="nbRows > 0">
-        <td v-for="(_, i) in modelValue.content[0]" class="TableForm-settingsRow">
-          <span v-if="headerable && i === 0">
-            <el-icon title="Make/unmake header" size="small" @click="onToggleHeaderColumn"><CollectionTag /></el-icon>
-          </span>
-          <el-icon v-if="creatableColumns" title="Insert a column before" size="small" @click="() => onInsertColumnBefore(i as number)"><ArrowLeft /></el-icon>
-          <el-icon title="Delete the column" v-if="nbColumns > 1 && deletableColumns" size="small" @click.prevent.stop="() => onDeleteColumn(i as number)"><Delete /></el-icon>
-          <el-icon v-if="creatableColumns" title="Insert a column after" size="small" @click="() => onInsertColumnAfter(i as number)"><ArrowRight /></el-icon>
+        <td v-for="(_, i) in modelValue.content[0]" :key="i" class="TableForm-settingsRow">
+          <div class="TableForm-actions">
+            <IconAction v-if="creatableColumns && i === 0" label="Insert a column before" :icon="Plus" @click="onInsertColumnBefore(i)" />
+            <IconAction
+              v-if="headerable && i === 0"
+              :label="modelValue.headerColumn ? 'Stop using this column as a header' : 'Use this column as a header'"
+              :icon="CollectionTag"
+              @click="onToggleHeaderColumn"
+            />
+            <IconAction v-if="nbColumns > 1 && deletableColumns" label="Delete the column" :icon="Delete" danger @click="onDeleteColumn(i)" />
+            <IconAction v-if="creatableColumns" label="Insert a column after" :icon="Plus" @click="onInsertColumnAfter(i)" />
+          </div>
         </td>
         <td />
       </tr>
-      <tr v-for="(row, i) in modelValue.content" :class="[ headerable && modelValue.headerRow && i === 0 && 'TableForm-header' ]">
-        <td v-for="(cell, j) in row" class="cell" :class="[ headerable && modelValue.headerColumn && j === 0 && 'TableForm-header' ]">
+      <tr v-for="(row, i) in modelValue.content" :key="i" :class="[ headerable && modelValue.headerRow && i === 0 && 'TableForm-header' ]">
+        <td v-for="(cell, j) in row" :key="j" class="cell" :class="[ headerable && modelValue.headerColumn && j === 0 && 'TableForm-header' ]">
           <el-select v-if="getColumnStrategy(j)?.strategy === ContentStrategy.Choices" size="small" :model-value="cell" @update:model-value="(newValue) => onCellUpdated(i, j, newValue, Delay.Instantly)">
-            <el-option v-for="choice in getSortedChoices(j)" :value="choice" :label="choice" />
+            <el-option v-for="choice in getSortedChoices(j)" :key="choice" :value="choice" :label="choice" />
           </el-select>
           <FixtureElementInput
             v-else-if="getColumnStrategy(j)?.strategy === ContentStrategy.FixtureElement"
@@ -34,14 +39,17 @@
           <el-input v-else :model-value="cell" size="small" @update:model-value="(newValue) => onCellUpdated(i, j, newValue, Delay.Delayed)" />
         </td>
         <td class="TableForm-settingsColumn">
-          <div class="TableForm-settingsColumn-addRow">
-            <el-icon title="Insert a row before" size="small" @click="() => onInsertRowBefore(i as number)"><ArrowUp /></el-icon>
-            <el-icon title="Insert a row after" size="small" @click="() => onInsertRowAfter(i as number)"><ArrowDown /></el-icon>
+          <div class="TableForm-actions">
+            <IconAction v-if="i === 0" label="Insert a row above" :icon="Top" @click="onInsertRowBefore(i)" />
+            <IconAction label="Insert a row below" :icon="Plus" @click="onInsertRowAfter(i)" />
+            <IconAction v-if="nbRows > 1" label="Delete the row" :icon="Delete" danger @click="onDeleteRow(i)" />
+            <IconAction
+              v-if="headerable && i === 0"
+              :label="modelValue.headerRow ? 'Stop using this row as a header' : 'Use this row as a header'"
+              :icon="CollectionTag"
+              @click="onToggleHeaderRow"
+            />
           </div>
-          <el-icon title="Delete the row" v-if="nbRows > 1" size="small" @click="() => onDeleteRow(i as number)"><Delete /></el-icon>
-          <span v-if="headerable && i === 0">
-            <el-icon title="Make/unmake header" size="small" @click="onToggleHeaderRow"><CollectionTag /></el-icon>
-          </span>
         </td>
       </tr>
     </tbody>
@@ -49,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CollectionTag, Delete } from '@element-plus/icons-vue'
+import { CollectionTag, Delete, Plus, Top } from '@element-plus/icons-vue'
 import { clone } from 'remeda'
 import { fake } from '~/helpers/fake'
 import type { FixtureChoice } from '~/helpers/featureFixtures'
@@ -293,52 +301,59 @@ const nbColumns = computed(() => props.modelValue.content[0].length)
 
 <style>
 .TableForm {
-  text-align: center;
-}
-
-.TableForm-settingsColumn {
-  padding: 0.5rem;
-}
-
-.TableForm-settingsColumn {
+  border-collapse: separate;
+  border-spacing: 0.125rem;
   text-align: left;
-  display: flex;
-  align-items: center;
 }
 
-.TableForm-settingsColumn-addRow {
-  display: flex;
-  flex-direction: column;
-  margin-right: 0.2rem;
+.TableForm th {
+  background-color: var(--el-fill-color-light);
+  border-radius: var(--el-border-radius-small);
+  color: var(--el-text-color-regular);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.3rem 0.5rem;
 }
 
-.TableForm th,
-.TableForm .TableForm-header,
-.TableForm .TableForm-header td,
-.TableForm .TableForm-header .el-input__wrapper,
+.TableForm th:empty {
+  background: none;
+}
+
+.TableForm .TableForm-header .el-input__wrapper {
+  background-color: var(--el-fill-color-light);
+}
+
 .TableForm .TableForm-header input {
-  background-color: var(--el-fill-color-darker);
-  font-weight: bold;
+  font-weight: 700;
 }
 
-.TableForm .el-icon:hover {
-  cursor: pointer;
+.TableForm-actions {
+  align-items: center;
+  display: flex;
+  justify-content: center;
 }
 
-.TableForm .el-icon {
-  fill: var(--el-color-secondary)
+.TableForm-settingsColumn .TableForm-actions {
+  justify-content: flex-start;
 }
 
-.TableForm td, .TableForm td .el-input__wrapper, .TableForm td input {
-  background-color: var(--el-fill-color);
+.TableForm .IconAction.el-button {
+  font-size: 0.875rem;
+  height: 1.5rem;
+  width: 1.5rem;
 }
 
 .TableForm .cell {
   min-width: 9rem;
 }
 
-.TableForm th {
-  padding: 1rem;
-  font-size: 12px;
+.TableForm .cell .el-input,
+.TableForm .cell .el-select {
+  width: 100%;
+}
+
+.TableForm .cell .el-input,
+.TableForm .cell .el-select__wrapper {
+  font-size: 0.8125rem;
 }
 </style>

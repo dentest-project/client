@@ -1,26 +1,32 @@
 <template>
   <div class="FeatureIssueCollection">
-    <el-button-group v-if="mode === Mode.Edit" v-for="issue in issues" type="primary" class="FeatureIssueCollection-syncButtonGroup">
-      <el-button class="FeatureIssueCollection-syncButton" plain :disabled="syncing" @click="() => onSync(issue)">
+    <template v-if="mode === Mode.Edit">
+    <el-button-group v-for="issue in issues" :key="issue.id" type="primary" class="FeatureIssueCollection-syncButtonGroup">
+      <el-button class="FeatureIssueCollection-syncButton" size="small" plain :disabled="syncing" @click="() => onSync(issue)">
         <el-icon class="FeatureIssueCollection-syncButtonIcon" :class="syncing ? 'is-loading' : ''">
           <IssueTrackerIcon v-if="!syncing" :issue-tracker="issue.issueTracker" />
           <Loading v-else />
         </el-icon>
         Sync to {{ issueLabel(issue) }}
       </el-button>
-      <el-button plain @click="() => onCloseIssue(issue)"><el-icon><Close /></el-icon></el-button>
+      <el-button size="small" plain :aria-label="`Unlink ${issueLabel(issue)}`" :title="`Unlink ${issueLabel(issue)}`" @click="() => onCloseIssue(issue)"><el-icon><Close /></el-icon></el-button>
     </el-button-group>
-    <a v-if="mode === Mode.View" v-for="issue in issues" type="primary" class="el-button el-button--primary is-plain" :href="issue.link" target="_blank">
+    </template>
+    <template v-if="mode === Mode.View">
+    <a v-for="issue in issues" :key="issue.id" type="primary" class="el-button el-button--primary el-button--small is-plain" :href="issue.link" target="_blank" rel="noopener">
       <el-icon class="FeatureIssueCollection-syncButtonIcon">
         <IssueTrackerIcon :issue-tracker="issue.issueTracker" />
       </el-icon>
       {{ issueLabel(issue) }}
     </a>
-    <form v-if="mode === Mode.Edit" v-for="tracker in issueTrackers" @submit.prevent="() => onNewIssue(tracker)">
+    </template>
+    <template v-if="mode === Mode.Edit">
+    <form v-for="tracker in issueTrackers" :key="tracker" @submit.prevent="() => onNewIssue(tracker)">
       <el-input
         v-model="newIssues[tracker]"
-        :label="`Link ${tracker.toUpperCase()} issue`"
-        :placeholder="`Link ${tracker.toUpperCase()} issue`"
+        size="small"
+        :aria-label="`Link a ${trackerName(tracker)} issue`"
+        :placeholder="`Paste a ${trackerName(tracker)} issue link, then press Enter`"
         :pattern="newIssuePattern(tracker)"
       >
         <template #prefix>
@@ -28,6 +34,7 @@
         </template>
       </el-input>
     </form>
+    </template>
   </div>
 </template>
 
@@ -52,6 +59,8 @@ const newIssues = ref({
   [IssueTracker.Jira]: ''
 })
 const syncing = ref(false)
+
+const trackerName = (issueTracker: IssueTracker) => issueTracker.charAt(0).toUpperCase() + issueTracker.slice(1)
 
 const newIssuePattern = (issueTracker: IssueTracker) => {
   if (issueTracker === IssueTracker.Jira) {
@@ -116,11 +125,10 @@ const onCloseIssue = (issue: FeatureIssueOutput) => {
 
 <style scoped>
 .FeatureIssueCollection {
-  margin-bottom: 2rem;
-}
-
-.FeatureIssueCollection-syncButtonGroup {
-  margin-right: 0.5rem;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .FeatureIssueCollection-syncButtonIcon {
@@ -128,7 +136,11 @@ const onCloseIssue = (issue: FeatureIssueOutput) => {
 }
 
 form {
-  display: inline-block;
+  flex: 0 1 22rem;
+}
+
+form .el-input {
+  width: 100%;
 }
 
 a {

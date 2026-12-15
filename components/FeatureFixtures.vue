@@ -5,10 +5,11 @@
     :class="['FeatureFixtures', embedded ? 'FeatureFixtures--embedded' : 'FeatureFixtures--alone']"
     :aria-label="embedded ? undefined : 'Background'"
   >
-    <BackgroundChip v-if="!embedded" class="FeatureFixtures-chip" />
+    <h2 v-if="!embedded" class="FeatureFixtures-chip">Background</h2>
     <div v-for="(table, i) in tables" :key="table.entity.id" class="FeatureFixtures-group">
       <p class="FeatureFixtures-sentence">
-        <span class="FeatureFixtures-adverb">{{ i === 0 ? 'Given' : 'And' }}</span> {{ table.sentence }}
+        <span class="FeatureFixtures-adverb">{{ i === 0 ? 'Given' : 'And' }}</span>
+        <span>{{ table.sentence }}</span>
       </p>
       <div class="FeatureFixtures-scroll" tabindex="0" role="region" :aria-label="`${table.entity.name} fixtures used`">
         <table class="FeatureFixtures-table">
@@ -49,9 +50,8 @@
         v-if="available.length > 0"
         class="FeatureFixtures-add"
         :model-value="null"
-        placeholder="Use a fixture"
+        placeholder="Use a fixture: search by name"
         aria-label="Use a fixture"
-        size="small"
         filterable
         @update:model-value="onUse"
       >
@@ -126,15 +126,27 @@ const onStop = (fixtureId: string) => {
 }
 
 .FeatureFixtures--alone {
-  background-color: rgba(128, 128, 128, 0.2);
+  background-color: var(--el-fill-color-light);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 1rem;
-  margin: 0 0 20px;
-  padding: 20px;
+  border-radius: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.FeatureFixtures--alone {
+  --gherkin-keyword-width: 3.5rem;
+  --gherkin-gap: 0.5rem;
 }
 
 .FeatureFixtures--embedded {
-  margin: 0 0.7rem 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.FeatureFixtures-chip {
+  font-size: 1.125rem;
+  line-height: 2rem;
+  margin: 0;
+  padding: 0;
 }
 
 .FeatureFixtures-chip + .FeatureFixtures-use {
@@ -158,11 +170,20 @@ const onStop = (fixtureId: string) => {
 }
 
 .FeatureFixtures-add {
-  width: 12rem;
+  max-width: 28rem;
+  width: 100%;
 }
 
-.FeatureFixtures-group {
-  margin-top: 0.7rem;
+.FeatureFixtures--embedded .FeatureFixtures-use {
+  margin-left: 2rem;
+}
+
+.FeatureFixtures-group + .FeatureFixtures-group {
+  margin-top: 0.75rem;
+}
+
+.FeatureFixtures-chip + .FeatureFixtures-group {
+  margin-top: 0.75rem;
 }
 
 .FeatureFixtures-scroll {
@@ -170,11 +191,21 @@ const onStop = (fixtureId: string) => {
 }
 
 .FeatureFixtures-sentence {
-  margin: 0 0 0.5rem;
+  column-gap: var(--gherkin-gap);
+  display: grid;
+  grid-template-columns: var(--gherkin-keyword-width) minmax(0, 1fr);
+  line-height: 1.6;
+  margin: 0 0 0.375rem;
 }
 
 .FeatureFixtures-adverb {
   font-weight: bold;
+  text-align: right;
+}
+
+.FeatureFixtures-scroll,
+.FeatureFixtures-use {
+  margin-left: calc(var(--gherkin-keyword-width) + var(--gherkin-gap));
 }
 
 .FeatureFixtures-scroll {

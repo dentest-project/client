@@ -1,208 +1,253 @@
 <template>
-  <h3>Scenario steps</h3>
-  <small class="StepsBank-description"><em>Create and manage here all the steps that will be used inside your scenarios. To use a given step inside a scenario, you just have to drag'n'drop it to the desired place.</em></small>
-  <AddStepButton @click="createStepDialog = true" />
-  <el-collapse class="StepsBank-stepsListFilters">
-    <el-collapse-item>
-      <template #title>
-        <h4 class="StepsBank-stepsListFiltersTitle"><el-icon><Filter /></el-icon>Filter steps</h4>
-      </template>
-      <el-input v-model="filterQuery" placeholder="Keep steps containing..." />
-      <div class="StepsBank-tagsFilters">
-        <StepsTagsFilter v-model="filterTags" :project="project" />
-      </div>
-    </el-collapse-item>
-  </el-collapse>
-  <el-collapse class="StepsBank-stepsList" v-model="activeCollectionAdverbs">
-    <el-collapse-item v-for="collection in displayedSteps" :key="collection.adverb" :name="collection.adverb">
-      <template #title>
-        <h4 class="StepsBank-adverbTitle">
-          <el-icon><component :is="collection.icon" /></el-icon>
-          {{ collection.adverb.toUpperCase() }}
-        </h4>
-      </template>
-      <small class="StepsBank-description"><em>
-        {{ collection.description }}
-      </em></small>
-      <ul class="StepsBank-adverbCollection">
-        <li
-          v-for="step in collection.steps"
-          :draggable="true"
-          @click="() => onStepUpdate(step)"
-          @dragstart.stop="() => moveStep(step)"
-          @dragend.stop="stopMovingStep"
+  <div class="StepsBank">
+    <div class="StepsBank-header">
+      <h2 class="StepsBank-title">Steps library</h2>
+      <el-button type="primary" size="small" @click="library.create()">
+        <el-icon><Plus /></el-icon>
+        <span>New step</span>
+      </el-button>
+    </div>
+    <p class="StepsBank-help">
+      Drag a step into a scenario to use it. Select a step to change its wording everywhere.
+    </p>
+    <el-input
+      v-model="filterQuery"
+      class="StepsBank-search"
+      placeholder="Search steps by words or tag"
+      aria-label="Search steps"
+      clearable
+      :prefix-icon="Search"
+    />
+    <div class="StepsBank-tagsFilters">
+      <span class="StepsBank-tagsLabel">Filter by tag</span>
+      <StepsTagsFilter v-model="filterTags" :project="project" />
+      <el-button v-if="filterTags.length > 0" class="StepsBank-tagsClear" size="small" link @click="filterTags = []">Clear</el-button>
+    </div>
+    <section v-for="collection in displayedSteps" :key="collection.adverb" class="StepsBank-group">
+      <h3 class="StepsBank-groupTitle">
+        <button
+          type="button"
+          class="StepsBank-groupToggle"
+          :aria-expanded="!collapsed.has(collection.adverb)"
+          @click="toggle(collection.adverb)"
         >
-          <StepParamIcon class="StepsBank-stepsParameterIcon" :step-param-type="step.extraParamType" />
-          <div>
-            <span v-for="part in step.parts" :class="`StepsBank-stepPart StepsBank-stepPart--${part.type}`">{{ part.content }}</span>
-          </div>
-        </li>
-      </ul>
-      <small class="StepsBank-description" v-if="collection.steps.length === 0"><em>
-        There isn't any step here yet. You can create one using the "Create a step" button above.
-      </em></small>
-    </el-collapse-item>
-  </el-collapse>
-  <CreateStepDialog v-model="createStepDialog" :project="project" @created="loadSteps" />
-  <UpdateStepDialog
-    v-if="stepToUpdate"
-    v-model="updateStepDialog"
-    :project="project"
-    :step="stepToUpdate"
-    @updated="onStepChanged"
-    @deleted="onStepChanged"
-  />
+          <el-icon class="StepsBank-groupChevron"><ArrowRight /></el-icon>
+          <span>{{ keywordOf(collection.adverb) }}</span>
+          <span class="StepsBank-groupCount">{{ collection.steps.length }}</span>
+        </button>
+      </h3>
+      <template v-if="!collapsed.has(collection.adverb)">
+        <ul v-if="collection.steps.length > 0" class="StepsBank-steps">
+          <li v-for="step in collection.steps" :key="step.id">
+            <div
+              class="StepsBank-step"
+              role="button"
+              tabindex="0"
+              draggable="true"
+              :title="`Drag into a scenario, or select to edit`"
+              @click="library.update(step)"
+              @keydown.enter.prevent="library.update(step)"
+              @keydown.space.prevent="library.update(step)"
+              @dragstart.stop="() => moveStep(step)"
+              @dragend.stop="stopMovingStep"
+            >
+              <el-icon class="StepsBank-grip"><Rank /></el-icon>
+              <StepSentence class="StepsBank-sentence" :parts="step.parts" :extra-param-type="step.extraParamType" />
+            </div>
+          </li>
+        </ul>
+        <p v-else class="StepsBank-empty">
+          {{ filtering ? 'No step matches the search.' : collection.empty }}
+        </p>
+      </template>
+    </section>
+  </div>
 </template>
 
-<script setup async lang="ts">
+<script setup lang="ts">
+import { ArrowRight, Plus, Rank, Search } from '@element-plus/icons-vue'
+import { keywordOf, stepsMatching, stepTypes, useStepLibrary } from '~/helpers/stepLibrary'
 import { useStepStore } from '~/store/step'
 import { type Step, StepType, type Tag } from '~/types'
-import { Tools, Lightning, Checked, Filter } from '@element-plus/icons-vue'
 
-const props = defineProps<{
+defineProps<{
   project: { id: string }
 }>()
 
-const { $ketal } = useNuxtApp()
+const library = useStepLibrary()
 const { moveStep, stopMovingStep } = useStepStore()
-const emit = defineEmits(['stepUpdated'])
 
-const createStepDialog = ref(false)
-const updateStepDialog = ref(false)
-const activeCollectionAdverbs = ref([StepType.Given])
-const steps = ref<Step[]>([])
-const stepToUpdate = ref<Step | null>(null)
+const collapsed = ref(new Set<StepType>())
 const filterQuery = ref('')
 const filterTags = ref<Tag[]>([])
 
-const loadSteps = async () => {
-  steps.value = (await $ketal.listProjectSteps({ projectId: props.project.id })) as Step[]
+const filtering = computed(() => filterQuery.value.trim() !== '' || filterTags.value.length > 0)
+
+const toggle = (type: StepType) => {
+  if (collapsed.value.has(type)) {
+    collapsed.value.delete(type)
+  } else {
+    collapsed.value.add(type)
+  }
 }
 
-const onStepChanged = async () => {
-  await loadSteps()
-  emit('stepUpdated')
+const hasFilteredTag = (step: Step) =>
+  filterTags.value.length === 0 || step.tags.some((tag) => filterTags.value.some((filtered) => filtered.id === tag.id))
+
+const empties = {
+  [StepType.Given]: 'No Given step yet. A Given step sets a context.',
+  [StepType.When]: 'No When step yet. A When step describes an action.',
+  [StepType.Then]: 'No Then step yet. A Then step describes an expected outcome.',
 }
 
-const onStepUpdate = (step: Step) => {
-  stepToUpdate.value = step
-  updateStepDialog.value = true
-}
-
-const filterStep = (step: Step) => {
-  const sentence = step.parts.map(p => p.content.trim()).join(' ').toLowerCase()
-
-  return sentence.includes(filterQuery.value.toLowerCase()) && (
-    filterTags.value.length === 0 || step.tags.some(t => filterTags.value.some(t2 => t2.id === t.id))
-  )
-}
-
-const sortSteps = (step1: Step, step2: Step) => step1
-  .parts
-  .map(p => p.content.trim())
-  .join('')
-  .toUpperCase()
-  .localeCompare(step2.parts.map(p => p.content.trim()).join('').toUpperCase())
-
-const displayedSteps = computed((): { adverb: StepType, description: string, steps: Step[], icon: unknown }[] => {
-  return [
-    [StepType.Given, Tools, 'Those sentences describe contexts'],
-    [StepType.When, Lightning, 'Those sentences describe actions'],
-    [StepType.Then, Checked, 'Those sentences describe expected outcomes']
-  ].map(([type, icon, description]) => ({
-    adverb: type,
-    description,
-    steps: (steps.value ?? []).filter((step) => step.type === type).filter(filterStep).sort(sortSteps),
-    icon
-  }))
-})
-
-await loadSteps()
+const displayedSteps = computed(() => stepTypes.map((type) => ({
+  adverb: type,
+  empty: empties[type],
+  steps: stepsMatching(library.steps.value.filter((step) => step.type === type && hasFilteredTag(step)), filterQuery.value),
+})))
 </script>
 
 <style>
-h3 {
-  margin-top: 1rem;
-}
-
-.StepsBank-description {
-  display: block;
-  margin-bottom: 1rem;
-  word-break: normal;
-}
-
-.StepsBank-stepsListFilters {
-  margin-top: 2rem;
-}
-
-.StepsBank-stepsListFilters .el-input, .StepsBank-stepsListFilters .el-input input {
-  width: 100%;
-}
-
-.StepsBank-adverbTitle {
-  display: flex;
+.StepsBank-header {
   align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  font-weight: 500;
-}
-
-.StepsBank-stepsListFiltersTitle {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  font-weight: normal;
+  gap: 0.75rem;
+  justify-content: space-between;
 }
 
-.StepsBank-adverbCollection {
+.StepsBank-header .el-icon {
+  margin-right: 0.3rem;
+}
+
+.StepsBank-title {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  margin: 0;
   padding: 0;
 }
 
-.StepsBank-adverbCollection li {
-  padding: 0.3rem 0.5rem;
-  list-style-type: none;
-  display: flex;
-  align-items: center;
+.StepsBank-help {
+  color: var(--el-text-color-regular);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin: 0.5rem 0 0.875rem;
 }
 
-.StepsBank-adverbCollection li:hover {
-  background-color: rgba(128, 128, 128, 0.2);
-  cursor: grab;
+.StepsBank-search.el-input {
+  width: 100%;
 }
 
-.StepsBank-adverbCollection li + li {
-  border-top: 1px solid var(--el-border-color-dark);
+.StepsBank-tagsLabel {
+  color: var(--el-text-color-regular);
+  font-size: 0.8125rem;
+  margin-right: 0.125rem;
 }
 
-.StepsBank-stepPart {
-  padding-left: 0.3rem;
-}
-
-.StepsBank-stepPart--param {
-  font-weight: bold;
-  color: var(--el-color-primary);
-}
-
-.StepsBank-stepsList .el-collapse-item__header {
-  background-color: transparent !important;
-  line-height: inherit;
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.StepsBank-stepsList .el-collapse-item__header, .StepsBank-stepsList .el-collapse-item__wrap,
-.StepsBank-stepsListFilters .el-collapse-item__header, .StepsBank-stepsListFilters .el-collapse-item__wrap{
-  background-color: transparent;
-}
-
-.StepsBank-stepsParameterIcon {
-  color: var(--el-color-info);
-  margin-right: 0.5rem;
+.StepsBank-tagsFilters .TagChip[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--el-bg-color), 0 0 0 4px var(--el-color-primary);
 }
 
 .StepsBank-tagsFilters {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+
+.StepsBank-tagsFilters:not(:has(.el-tag)) {
+  display: none;
+}
+
+.StepsBank-group {
   margin-top: 1rem;
+}
+
+.StepsBank-groupTitle {
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.StepsBank-groupToggle {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--el-border-radius-base);
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-weight: 700;
+  gap: 0.375rem;
+  padding: 0.25rem 0.375rem 0.25rem 0;
+  width: 100%;
+}
+
+.StepsBank-groupToggle:focus-visible,
+.StepsBank-step:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
+.StepsBank-groupChevron {
+  color: var(--el-text-color-secondary);
+  transition: transform 150ms ease-out;
+}
+
+.StepsBank-groupToggle[aria-expanded="true"] .StepsBank-groupChevron {
+  transform: rotate(90deg);
+}
+
+.StepsBank-groupCount {
+  color: var(--el-text-color-regular);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.StepsBank-steps {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.StepsBank-step {
+  align-items: flex-start;
+  border-radius: var(--el-border-radius-base);
+  cursor: grab;
+  display: flex;
+  font-size: 0.875rem;
+  gap: 0.375rem;
+  padding: 0.3rem 0.375rem 0.3rem 0.125rem;
+}
+
+.StepsBank-step:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.StepsBank-step:active {
+  cursor: grabbing;
+}
+
+.StepsBank-grip {
+  color: var(--el-text-color-secondary);
+  flex-shrink: 0;
+  margin-top: 0.3rem;
+}
+
+.StepsBank-step:hover .StepsBank-grip {
+  color: var(--el-text-color-regular);
+}
+
+.StepsBank-sentence {
+  flex: 1;
+  min-width: 0;
+}
+
+.StepsBank-empty {
+  color: var(--el-text-color-regular);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin: 0.25rem 0 0;
+  padding-left: 1.4rem;
 }
 </style>

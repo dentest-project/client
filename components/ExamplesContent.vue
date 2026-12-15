@@ -1,26 +1,20 @@
 <template>
-  <h3>Examples</h3>
-  <table v-if="mode === Mode.View" class="ExamplesContent-table">
-    <thead>
-      <tr>
-        <th v-for="header in headers">{{ header }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="row in tableValue">
-        <td v-for="cell in row">{{ cell }}</td>
-      </tr>
-    </tbody>
-  </table>
-  <TableForm
-    v-else
-    :creatable-columns="false"
-    :deletable-columns="false"
-    :headers="headers"
-    :headerable="false"
-    :model-value="{ headerColumn: false, headerRow: true, content: tableValue }"
-    @update:model-value="onUpdate"
-  />
+  <div :class="['ExamplesContent', mode === Mode.View && 'ExamplesContent--view']">
+    <h3 class="ExamplesContent-keyword">Examples</h3>
+    <GherkinTable v-if="mode === Mode.View" label="Examples" :headers="headers" :rows="tableValue" />
+    <TableForm
+      v-else
+      :creatable-columns="false"
+      :deletable-columns="false"
+      :headers="headers"
+      :headerable="false"
+      :model-value="{ headerColumn: false, headerRow: true, content: tableValue }"
+      @update:model-value="onUpdate"
+    />
+    <p v-if="mode === Mode.Edit" class="ExamplesContent-hint">
+      The scenario runs once per row. Each column fills the matching &lt;placeholder&gt; of the steps.
+    </p>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -58,23 +52,31 @@ const tableValue = computed(() => Object.values(examples.value)[0].map((keyExamp
 </script>
 
 <style scoped>
-.ExamplesContent-table td, .ExamplesContent-table th {
-  padding: 0.5rem;
-  margin: 0;
-  min-width: 3rem;
-  font-size: 0.8rem;
+.ExamplesContent {
+  margin-top: 1.25rem;
+  min-width: 0;
 }
 
-.ExamplesContent-table td {
-  background-color: var(--el-fill-color);
+.ExamplesContent--view {
+  padding-left: calc(var(--gherkin-keyword-width, 3.5rem) + var(--gherkin-gap, 0.75rem));
 }
 
-.ExamplesContent-table th {
-  font-weight: bold;
-  background-color: var(--el-fill-color-darker);
+.ExamplesContent-keyword {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.6;
+  margin: 0 0 0.375rem;
 }
 
-h3 {
-  margin-top: 2rem;
+.ExamplesContent-hint {
+  color: var(--el-text-color-secondary);
+  font-size: 0.8125rem;
+  margin: 0.5rem 0 0;
+}
+
+@media (max-width: 640px) {
+  .ExamplesContent--view {
+    padding-left: 0;
+  }
 }
 </style>

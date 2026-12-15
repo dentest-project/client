@@ -1,84 +1,117 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" title="Create a step">
-      <div class="AddStepDialog-description">
-        Define new steps to use in your scenarios. A step is a sentence starting by either "Given" to define a context,
-        or "When" to define an action, or "Then" to define an expected outcome (Given I'm in this situation, when I perform this action,
-        then I have this outcome).
-        If you want to define a variable parameter in your sentence, just highlight the text you want to variabilize, and split using the button that will appear.
-        To remove a variable parameter, click on the cross inside the input.
-      </div>
-      <div class="AddStepDialog-inputs">
-        <el-select v-model="adverb" class="AddStepDialog-adverb">
-          <el-option v-for="adverbOption in adverbs" :value="adverbOption" :label="adverbOption.charAt(0).toUpperCase() + adverbOption.slice(1)" />
-        </el-select>
-        <div class="AddStepDialog-parts">
-          <div v-for="(part, i) in parts" class="AddStepDialog-input">
-            <el-input
-              v-model="parts[i].content"
-              :class="`AddStepDialog-input--${part.type}`"
-              @select="(e) => onContentSelected(i, e)"
-              @focus="onPotentialSelectionEnd"
-              @blur="onPotentialSelectionEnd"
-              @keydown="onPotentialSelectionEnd"
-              @mousedown="onPotentialSelectionEnd"
-              @update:model-value="onPartsUpdate"
-            >
-              <template v-if="part.type === StepPartType.Param" #suffix>
-                <el-icon class="el-input__icon AddStepDialog-input-close" title="Remove parameter" @click="onInputCleared(i)">
-                  <CloseBold />
-                </el-icon>
+    <el-dialog
+      class="StepDialog"
+      :model-value="modelValue"
+      title="New step"
+      width="min(46rem, calc(100vw - 2rem))"
+      @update:model-value="onDialogStatusChanged"
+      @open="onOpen"
+    >
+      <StepDialogSection
+        title="Sentence"
+        hint="Write the step as you would say it."
+      >
+        <div class="StepDialog-sentence">
+          <el-select v-model="adverb" class="StepDialog-keyword" aria-label="Step keyword">
+            <el-option v-for="adverbOption in adverbs" :key="adverbOption" :value="adverbOption" :label="keywordOf(adverbOption)" />
+          </el-select>
+          <div class="StepDialog-parts">
+            <div v-for="(part, i) in parts" :key="part.id" :class="['StepDialog-part', `StepDialog-part--${part.type}`]">
+              <el-input
+                v-model="parts[i].content"
+                :ref="(el) => { if (i === 0) firstInput = el as FocusableInput | null }"
+                :placeholder="part.type === StepPartType.Param ? 'Parameter name' : adverbPlaceholder"
+                :aria-label="part.type === StepPartType.Param ? 'Parameter name' : 'Sentence'"
+                @select="(e) => onContentSelected(i, e)"
+                @focus="onPotentialSelectionEnd"
+                @blur="onPotentialSelectionEnd"
+                @keydown="onPotentialSelectionEnd"
+                @mousedown="onPotentialSelectionEnd"
+                @update:model-value="onPartsUpdate"
+              >
+                <template v-if="part.type === StepPartType.Param" #suffix>
+                  <el-icon
+                    class="el-input__icon StepDialog-unparam"
+                    title="Turn back into plain text"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Turn back into plain text"
+                    @click="onInputCleared(i)"
+                    @keydown.enter="onInputCleared(i)"
+                  >
+                    <CloseBold />
+                  </el-icon>
+                </template>
+              </el-input>
+              <template v-if="part.type === StepPartType.Param">
+                <span class="StepDialog-partLabel">Filled with</span>
+                <ContentStrategySelector
+                  v-model="parts[i].strategy"
+                  :with-row-id="false"
+                  @update:model-value="(newStrategy) => onStrategyUpdate(i, newStrategy)"
+                />
+                <ContentChoicesInput
+                  v-if="part.strategy === ContentStrategy.Choices"
+                  v-model="parts[i].choices"
+                  @update:model-value="onPartsUpdate"
+                />
+                <ContentFakeDataTypeSelector
+                  v-else-if="part.strategy === ContentStrategy.FakeData"
+                  v-model="parts[i].fakeDataType"
+                  @update:model-value="onPartsUpdate"
+                />
+                <ContentFixtureElementSelector
+                  v-else-if="part.strategy === ContentStrategy.FixtureElement"
+                  v-model="parts[i].fixtureElement"
+                  :entities="entities"
+                  @update:model-value="onPartsUpdate"
+                />
               </template>
-            </el-input>
-            <SplitStepButton v-if="selection && selection.inputId === i" @click="onSplitButtonClicked" />
-            <div v-else-if="part.type === StepPartType.Param">
-              <ContentChoicesInput
-                v-if="part.strategy === ContentStrategy.Choices"
-                v-model="parts[i].choices"
-                @update:model-value="onPartsUpdate"
-              />
-              <ContentFakeDataTypeSelector
-                v-else-if="part.strategy === ContentStrategy.FakeData"
-                v-model="parts[i].fakeDataType"
-                @update:model-value="onPartsUpdate"
-              />
-              <ContentFixtureElementSelector
-                v-else-if="part.strategy === ContentStrategy.FixtureElement"
-                v-model="parts[i].fixtureElement"
-                :entities="entities"
-                @update:model-value="onPartsUpdate"
-              />
-              <ContentStrategySelector
-                v-model="parts[i].strategy"
-                :with-row-id="false"
-                @update:model-value="(newStrategy) => onStrategyUpdate(i, newStrategy)"
-              />
             </div>
           </div>
         </div>
-      </div>
-      <div class="AddStepDialog-adverbDescription">
-        {{ adverbDescription }}
-      </div>
-      <div class="AddStepDialog-paramType">
-        <StepParamIcon :step-param-type="type" class="AddStepDialog-stepParamIcon" />
-        <StepParamTypeSelector v-model="type" />
-      </div>
-      <div v-if="type === StepParamType.Table" class="AddStepDialog-tableStepParam">
-        <el-button v-if="stepParamTemplate === null" size="small" @click="onStepParamTemplateRequest">
-          Add data template
-        </el-button>
-        <TableParamTemplate v-else v-model="stepParamTemplate" :entities="entities" />
-      </div>
-      <div class="AddStepDialog-tags">
-        <TagsSelector v-model="tags" :project="project" />
-        <div class="AddStepDialog-tagsDescription">
-          Use tags to classify your steps, in order to retrieve them easily while designing scenarios
+        <div class="StepDialog-selection" aria-live="polite">
+          <SplitStepButton v-if="selection" type="primary" @mousedown.prevent @click="onSplitButtonClicked" />
+          <span v-else>{{ adverbDescription }}. Select words in the sentence to turn them into a parameter.</span>
         </div>
-      </div>
-      <div class="AddStepDialog-actions">
-        <el-button @click.stop="onSubmit" :disabled="!isSubmitEnabled || !fixtureElementsChosen">Create the scenario step</el-button>
-      </div>
+        <div v-if="hasSentence" class="StepDialog-preview">
+          <span class="StepDialog-previewLabel">Reads as</span>
+          <StepSentence :keyword="keywordOf(adverb)" :parts="parts" />
+        </div>
+      </StepDialogSection>
+      <StepDialogSection title="After the sentence" :hint="typeHint">
+        <el-radio-group v-model="type" aria-label="What follows the sentence">
+          <el-radio-button :value="StepParamType.None">Nothing</el-radio-button>
+          <el-radio-button :value="StepParamType.Multiline">A paragraph</el-radio-button>
+          <el-radio-button :value="StepParamType.Table">A data table</el-radio-button>
+        </el-radio-group>
+        <div v-if="type === StepParamType.Table" class="StepDialog-template">
+          <template v-if="stepParamTemplate === null">
+            <p class="StepDialog-templateHint">
+              Without a template, each scenario draws its own table. A template fixes the columns and how each is filled.
+            </p>
+            <el-button size="small" @click="onStepParamTemplateRequest">Add a column template</el-button>
+          </template>
+          <TableParamTemplate v-else v-model="stepParamTemplate" :entities="entities" />
+        </div>
+      </StepDialogSection>
+      <StepDialogSection title="Tags" hint="Tags help filter the steps library.">
+        <TagsSelector v-model="tags" :project="project" />
+      </StepDialogSection>
+      <template #footer>
+        <div class="StepDialog-footer">
+          <el-button @click="onDialogStatusChanged(false)">Cancel</el-button>
+          <el-button
+            type="primary"
+            :loading="!isSubmitEnabled"
+            :disabled="!hasSentence || !fixtureElementsChosen"
+            @click.stop="onSubmit"
+          >
+            Create step
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </client-only>
 </template>
@@ -88,6 +121,7 @@ import { CloseBold } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import { v4 as uuidv4 } from 'uuid'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
+import { keywordOf } from '~/helpers/stepLibrary'
 import { toStepPartInput, toStepTableColumns } from '~/helpers/stepInputs'
 import {
   ContentStrategy,
@@ -107,9 +141,12 @@ interface InputSelection {
   },
 }
 
+type FocusableInput = { focus: () => void }
+
 const props = defineProps<{
   modelValue: boolean,
-  project: { id: string }
+  project: { id: string },
+  initialSentence?: string
 }>()
 const { $ketal } = useNuxtApp()
 const featureFixtures = useFeatureFixtures()
@@ -131,6 +168,17 @@ const type = ref(StepParamType.None)
 const stepParamTemplate = ref<TableStepParamTemplate | null>(null)
 const tags = ref<Tag[]>([])
 const isSubmitEnabled = ref(true)
+let firstInput: FocusableInput | null = null
+
+const hasSentence = computed(() => parts.value.every((part) => part.content.trim() !== ''))
+
+const onOpen = () => {
+  if (props.initialSentence && parts.value.length === 1 && parts.value[0].content.trim() === '') {
+    parts.value[0].content = props.initialSentence
+  }
+
+  nextTick(() => firstInput?.focus())
+}
 
 const onDialogStatusChanged = (e: boolean) => {
   emit('update:modelValue', e)
@@ -283,7 +331,7 @@ const onSubmit = async () => {
 
     ElNotification({
       title: 'Step created',
-      message: 'The scenario step has been successfully created. You can now use it to describe your scenarios, using a drag and drop',
+      message: 'The step is now in the steps library',
       type: 'success',
     })
 
@@ -307,7 +355,7 @@ const onSubmit = async () => {
   } catch (error) {
     ElNotification({
       title: 'An error occurred',
-      message: 'An error occurred while creating the scenario step',
+      message: 'The step could not be created',
       type: 'error',
     })
   } finally {
@@ -317,83 +365,38 @@ const onSubmit = async () => {
 
 const adverbDescription = computed(() => {
   if (adverb.value === StepType.Given) {
-    return 'This sentence will describe a context'
+    return 'A Given step sets a context'
   }
 
   if (adverb.value === StepType.When) {
-    return 'This sentence will describe an action'
+    return 'A When step describes an action'
   }
 
-  return 'This sentence will describe an expected outcome'
+  return 'A Then step describes an expected outcome'
+})
+
+const adverbPlaceholder = computed(() => {
+  if (adverb.value === StepType.Given) {
+    return 'the patient has a visit booked'
+  }
+
+  if (adverb.value === StepType.When) {
+    return 'the patient cancels the visit'
+  }
+
+  return 'the visit is cancelled'
+})
+
+const typeHint = computed(() => {
+  if (type.value === StepParamType.Multiline) {
+    return 'Each scenario writes a free text or a JSON document under the sentence.'
+  }
+
+  if (type.value === StepParamType.Table) {
+    return 'Each scenario fills a table of rows under the sentence.'
+  }
+
+  return 'The sentence and its parameters say everything.'
 })
 </script>
 
-<style>
-.AddStepDialog-description {
-  font-size: 0.8rem;
-  margin: 0 0 1rem 0;
-  font-style: italic;
-}
-
-.AddStepDialog-inputs {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.AddStepDialog-adverb {
-  width: 100px;
-}
-
-.AddStepDialog-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 0;
-}
-
-.AddStepDialog-input {
-  flex: 1 0 calc(20% - 0.5rem);
-  min-width: 160px;
-  text-align: center;
-}
-
-.AddStepDialog-input .el-input, .AddStepDialog-input .el-input input {
-  width: 100%;
-}
-
-.AddStepDialog-input--param input {
-  color: var(--el-color-primary);
-  font-weight: bold;
-}
-
-.AddStepDialog-input-close:hover {
-  cursor: pointer;
-}
-
-.AddStepDialog-paramType {
-  margin-top: 1rem;
-  display: flex;
-  align-items: center;
-}
-
-.AddStepDialog-stepParamIcon {
-  margin-right: 1rem;
-}
-
-.AddStepDialog-adverbDescription, .AddStepDialog-tagsDescription {
-  font-size: 0.8rem;
-  font-style: italic;
-  color: var(--el-color-info);
-}
-
-.AddStepDialog-tags {
-  margin-top: 4rem;
-}
-
-.AddStepDialog-actions {
-  margin-top: 2rem;
-}
-</style>

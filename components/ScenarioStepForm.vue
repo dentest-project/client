@@ -3,22 +3,22 @@
     <DragHandle
       tag="div"
       class="ScenarioStepForm-dragHandle"
-      title="Drag to reorder step"
-      aria-label="Drag to reorder step"
+      title="Drag to reorder"
+      aria-label="Drag to reorder this step"
     >
-      <el-icon class="ScenarioStepForm-dragHandleIcon"><Sort /></el-icon>
+      <el-icon class="ScenarioStepForm-dragHandleIcon"><Rank /></el-icon>
     </DragHandle>
     <div class="ScenarioStepForm-inner">
       <div class="ScenarioStepForm-parts">
         <el-select
           :model-value="scenarioStep.adverb"
-          size="small"
           class="ScenarioStepForm-adverbSelect"
+          aria-label="Step keyword"
           @update:model-value="onAdverbUpdate"
         >
-          <el-option v-for="adverb in availableAdverbs" :label="adverb.label" :value="adverb.value" />
+          <el-option v-for="adverb in availableAdverbs" :key="adverb.value" :label="adverb.label" :value="adverb.value" />
         </el-select>
-        <span v-for="(part, i) in parts" :class="['ScenarioStepForm-part', 'ScenarioStepForm-part--' + part.type]">
+        <span v-for="part in parts" :key="part.id" :class="['ScenarioStepForm-part', 'ScenarioStepForm-part--' + part.type]">
           <span v-if="part.type === StepPartType.Sentence">{{ part.content }}</span>
           <InlineStepParamForm
             v-else
@@ -31,38 +31,38 @@
         v-if="multilineParam"
         class="ScenarioStepForm-multilineParam"
         type="textarea"
+        aria-label="Paragraph of the step"
+        placeholder="Text or JSON given to the step"
         :autosize="{ minRows: 3 }"
         :model-value="multilineParam.content as string"
         @update:model-value="onMultilineParamUpdate"
       />
-      <TableForm
-        v-else-if="tableParam"
-        :model-value="tableFormValue"
-        :creatable-columns="!scenarioStep.step?.extraParamTemplate"
-        :deletable-columns="true"
-        :headers="headers"
-        :headerable="!scenarioStep.step?.extraParamTemplate"
-        :cell-strategies="cellStrategies"
-        @update:model-value="onTableParamUpdate"
-      />
+      <div v-else-if="tableParam" class="ScenarioStepForm-table">
+        <TableForm
+          :model-value="tableFormValue"
+          :creatable-columns="!scenarioStep.step?.extraParamTemplate"
+          :deletable-columns="true"
+          :headers="headers"
+          :headerable="!scenarioStep.step?.extraParamTemplate"
+          :cell-strategies="cellStrategies"
+          @update:model-value="onTableParamUpdate"
+        />
+      </div>
       <el-button
         v-if="tableParamWithTemplateAndMissingColumns"
+        class="ScenarioStepForm-missingColumns"
         size="small"
         @click="addMissingColumnsFromStepDataTemplate"
       >
-        Add missing columns from step data template
+        Add the columns missing from the step template
       </el-button>
     </div>
-    <div class="ScenarioStepForm-delete">
-      <el-button size="small" type="danger" @click="emit('delete')">
-        <el-icon><Delete /></el-icon>
-      </el-button>
-    </div>
+    <IconAction class="ScenarioStepForm-delete" label="Remove this step" :icon="Close" danger @click="emit('delete')" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { Delete, Sort } from '@element-plus/icons-vue'
+import { Close, Rank } from '@element-plus/icons-vue'
 import { fake } from '~/helpers/fake'
 import { useFeatureEditor } from '~/helpers/featureEditor'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
@@ -296,34 +296,35 @@ const headers = computed(() => props.scenarioStep.step?.extraParamTemplate ? (pr
 
 <style>
 .ScenarioStepForm {
-  margin: 0.5rem;
+  align-items: flex-start;
+  border-radius: var(--el-border-radius-base);
   display: flex;
-  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0;
   width: 100%;
-  padding: 1rem 0;
 }
 
-.ScenarioStepForm:hover {
+.ScenarioStepForm:hover,
+.ScenarioStepForm:focus-within {
   background-color: var(--el-fill-color-lighter);
 }
 
 .ScenarioStepForm-dragHandle {
-  align-self: stretch;
-  display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 3rem;
-  min-height: 3rem;
   border-radius: var(--el-border-radius-base);
-  cursor: grab;
   color: var(--el-text-color-secondary);
+  cursor: grab;
+  display: flex;
+  flex-shrink: 0;
+  height: 2rem;
+  justify-content: center;
   touch-action: none;
   user-select: none;
+  width: 1.75rem;
 }
 
+.ScenarioStepForm:hover .ScenarioStepForm-dragHandle,
 .ScenarioStepForm-dragHandle:hover {
-  background-color: var(--el-fill-color);
   color: var(--el-text-color-primary);
 }
 
@@ -336,43 +337,69 @@ const headers = computed(() => props.scenarioStep.step?.extraParamTemplate ? (pr
 }
 
 .ScenarioStepForm-inner {
-  flex-grow: 1;
-  width: 100%;
-  overflow-x: auto;
-  padding-left: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.ScenarioStepForm-parts {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  line-height: 1.5;
+  min-height: 2rem;
 }
 
 .ScenarioStepForm-adverbSelect {
-  font-weight: bold;
+  flex-shrink: 0;
+  width: 6rem;
+}
+
+.ScenarioStepForm-adverbSelect .el-select__wrapper,
+.ScenarioStepForm-part--param .el-select__wrapper,
+.ScenarioStepForm-part--param .el-input {
+  font-size: 1rem;
+}
+
+.ScenarioStepForm-adverbSelect .el-select__selected-item {
+  font-weight: 700;
 }
 
 .ScenarioStepForm-part--param {
-  color: var(--el-color-primary);
-  font-weight: bold;
   min-width: 9rem;
-  margin: 0 0.5rem;
 }
 
-.ScenarioStepForm-adverbSelect, .ScenarioStepForm-part {
-  display: inline-block;
-  margin-right: 0.3rem;
+.ScenarioStepForm-part--param .el-input,
+.ScenarioStepForm-part--param .el-select {
+  width: 100%;
 }
 
-.ScenarioStepForm-adverbSelect {
-  width: 5rem;
+.ScenarioStepForm-part--param .el-input__inner,
+.ScenarioStepForm-part--param .el-select__selected-item {
+  color: var(--el-color-primary);
+  font-weight: 600;
 }
 
-.ScenarioStepForm-adverbSelect .el-input__inner {
-  width: 35px;
+.ScenarioStepForm-multilineParam {
+  margin-top: 0.375rem;
 }
 
 .ScenarioStepForm-multilineParam textarea {
-  background-color: var(--el-fill-color);
+  background-color: var(--el-fill-color-light);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.ScenarioStepForm-table {
+  margin-top: 0.375rem;
+  overflow-x: auto;
+}
+
+.ScenarioStepForm-missingColumns {
+  margin-top: 0.5rem;
 }
 
 .ScenarioStepForm-delete {
-  padding-left: 1rem;
-  flex-grow: 0;
   flex-shrink: 0;
 }
 </style>
