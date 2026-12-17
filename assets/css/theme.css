@@ -178,12 +178,12 @@ html.dark {
   --el-bg-color-page: #100e1c;
   --el-bg-color-overlay: #1f1b33;
 
-  --el-fill-color: #262240;
-  --el-fill-color-light: #201c35;
-  --el-fill-color-lighter: #1b182d;
-  --el-fill-color-extra-light: #161326;
-  --el-fill-color-dark: #2d2949;
-  --el-fill-color-darker: #353156;
+  --el-fill-color: #2d2949;
+  --el-fill-color-light: #27233f;
+  --el-fill-color-lighter: #211d37;
+  --el-fill-color-extra-light: #1b182d;
+  --el-fill-color-dark: #353156;
+  --el-fill-color-darker: #3d3962;
   --el-fill-color-blank: transparent;
 
   --el-border-color: #38345a;
