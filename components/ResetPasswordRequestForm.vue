@@ -1,13 +1,17 @@
 <template>
-  <form @submit.prevent="onSubmit">
-    <el-input
-      v-model="subject"
-      maxlength="255"
-      placeholder="Username or email"
-      required
-    />
-    <el-input type="submit" value="Send me an email to reset my password" />
-  </form>
+  <el-form label-position="top" @submit.prevent="onSubmit">
+    <el-form-item label="Username or email">
+      <el-input
+        v-model="subject"
+        autocomplete="username"
+        maxlength="255"
+        required
+      />
+    </el-form-item>
+    <el-button class="AuthCard-submit" type="primary" native-type="submit">
+      Send me an email to reset my password
+    </el-button>
+  </el-form>
 </template>
 
 <script setup lang="ts">
@@ -25,9 +29,3 @@ const onSubmit = () => {
   emit('submit', value)
 }
 </script>
-
-<style scoped>
-form .el-input {
-  margin: 0.5rem;
-}
-</style>

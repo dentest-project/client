@@ -1,10 +1,15 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" title="Create a feature">
-      <form @submit.prevent="onSubmit">
-        <el-input v-model="title" placeholder="Feature title" autofocus required clearable />
-        <el-input type="submit" value="Create feature" />
-      </form>
+    <el-dialog :model-value="modelValue" title="Create a feature" width="min(30rem, calc(100vw - 2rem))" align-center @update:model-value="onDialogStatusChanged">
+      <el-form label-position="top" @submit.prevent="onSubmit">
+        <el-form-item label="Feature title">
+          <el-input v-model="title" autofocus required clearable />
+        </el-form-item>
+        <div class="DialogActions">
+          <el-button @click="onDialogStatusChanged(false)">Cancel</el-button>
+          <el-button type="primary" native-type="submit">Create feature</el-button>
+        </div>
+      </el-form>
     </el-dialog>
   </client-only>
 </template>
@@ -66,9 +71,3 @@ const onDialogStatusChanged = (e: boolean) => {
   emit('update:modelValue', e)
 }
 </script>
-
-<style scoped>
-.el-input {
-  margin: 0.5rem;
-}
-</style>

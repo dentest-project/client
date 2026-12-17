@@ -1,7 +1,9 @@
 <template>
-  <div :class="['panel', `panel--${type}`, bold && ['panel--bold']]">
-    <slot />
-  </div>
+  <el-alert class="Panel" :type="type" :closable="false" show-icon>
+    <template #title>
+      <span :class="bold && 'Panel-title--bold'"><slot /></span>
+    </template>
+  </el-alert>
 </template>
 
 <script setup lang="ts">
@@ -12,24 +14,15 @@ defineProps<{
 </script>
 
 <style>
-.panel {
-  padding: 1rem;
-  border-radius: 4px;
-  margin: 20px 0;
+.Panel.el-alert {
+  margin: 1.25rem 0;
 }
 
-.panel.panel--warning {
-  background-color: var(--el-color-warning-light-9);
-  border-left: 5px solid var(--el-color-warning);
+.Panel .el-alert__title {
+  line-height: 1.5;
 }
 
-.panel.panel--info {
-  background-color: var(--el-color-primary-light-9);
-  border: 1px solid var(--el-color-primary);
-  border-left: 5px solid var(--el-color-primary);
-}
-
-.panel--bold {
-  font-weight: bold;
+.Panel-title--bold {
+  font-weight: 600;
 }
 </style>

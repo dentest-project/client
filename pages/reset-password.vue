@@ -1,11 +1,14 @@
 <template>
-  <el-main>
-    <h1 v-if="isRequest">Password forgotten</h1>
-    <h1 v-else>Reset password</h1>
-
+  <AuthCard
+    :title="isRequest ? 'Password forgotten' : 'Reset password'"
+    :description="isRequest ? 'We will send you a link to choose a new password.' : undefined"
+  >
     <ResetPasswordRequestForm v-if="isRequest" @submit="onRequestSubmit" />
     <ResetPasswordForm v-else @submit="onSubmit" />
-  </el-main>
+    <template #footer>
+      <NuxtLink :to="$routes.login()">Back to log in</NuxtLink>
+    </template>
+  </AuthCard>
 </template>
 
 <script setup lang="ts">

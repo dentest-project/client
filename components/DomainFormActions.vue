@@ -49,17 +49,13 @@ const problemLabel = computed(() => props.problemCount === 1
 
 <style scoped>
 .DomainFormActions {
-  background: var(--el-bg-color);
+  background: var(--el-bg-color-page);
   border-top: 1px solid var(--el-border-color-light);
   bottom: 0;
   margin-top: 2.5rem;
   padding: 0.875rem 0;
   position: sticky;
   z-index: 5;
-}
-
-html.light .DomainFormActions {
-  background: #EEEEEE;
 }
 
 .DomainFormActions-bar {

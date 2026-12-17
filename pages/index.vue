@@ -1,43 +1,33 @@
 <template>
   <HomeContent v-if="!isLoggedIn" />
-  <el-main v-else>
+  <el-main v-else class="Page">
     <ActionsBar>
-      <AddOrganizationButton @click="createOrganizationDialog = true" />
       <AddProjectButton @click="createProjectDialog = true" />
+      <AddOrganizationButton @click="createOrganizationDialog = true" />
     </ActionsBar>
-    <el-row :gutter="20">
-      <el-col
-        v-for="organization in organizations"
-        :key="organization.id"
-        :span="6"
-        :md="6"
-        :sm="12"
-        :xs="24"
-      >
-        <OrganizationCard :organization="organization" />
-      </el-col>
-      <el-col
-        v-for="project in projects"
-        :key="project.id"
-        :span="6"
-        :md="6"
-        :sm="12"
-        :xs="24"
-      >
-        <ProjectCard :project="project" />
-      </el-col>
-    </el-row>
-    <Panel v-if="shouldDisplayEmptyMessage" type="warning">
-      <el-text size="default">
-        You're not part of any project nor organization on Dentest. If you
-        joined Dentest via your company, please ask an administrator to add you
-        to the company's organization or project.<br /><br />
-        Otherwise, you can start by creating your first project by clicking on
-        the according button. You'll then be able to create directories, specify
-        features, manage collaborators, and, if you are a developer, pull the
-        features as Gherkin files alongside your code.
-      </el-text>
-    </Panel>
+    <section v-if="organizations.length > 0" class="Home-section">
+      <h2>Organizations</h2>
+      <OrganizationsTable :organizations="organizations" />
+    </section>
+    <section v-if="projects.length > 0" class="Home-section">
+      <h2>Projects</h2>
+      <ProjectsTable :projects="projects" show-organization />
+    </section>
+    <EmptyState v-if="shouldDisplayEmptyMessage" :icon="DataBoard">
+      <template #description>
+        <p class="Home-empty">
+          You're not part of any project nor organization on Dentest. If you
+          joined Dentest via your company, please ask an administrator to add you
+          to the company's organization or project.
+        </p>
+        <p class="Home-empty">
+          Otherwise, you can start by creating your first project by clicking on
+          the according button. You'll then be able to create directories, specify
+          features, manage collaborators, and, if you are a developer, pull the
+          features as Gherkin files alongside your code.
+        </p>
+      </template>
+    </EmptyState>
   </el-main>
   <CreateOrganizationDialog
     v-model="createOrganizationDialog"
@@ -47,6 +37,7 @@
 </template>
 
 <script setup async lang="ts">
+import { DataBoard } from '@element-plus/icons-vue'
 import type {
   ListMyOrganizationsResult,
   ListMyProjectsResult,
@@ -91,7 +82,13 @@ const shouldDisplayEmptyMessage = computed(
 </script>
 
 <style scoped>
-.el-col {
-  margin-bottom: 1rem;
+.Home-section + .Home-section {
+  margin-top: 2rem;
+}
+
+.Home-empty {
+  color: var(--el-text-color-regular);
+  margin: 0 auto 0.75rem;
+  max-width: 65ch;
 }
 </style>

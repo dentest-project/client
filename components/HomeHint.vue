@@ -24,16 +24,18 @@ const { image, alt, content } = defineProps({
 
 <style scoped>
 .home-hint {
+  align-items: center;
+  color: var(--el-text-color-regular);
   display: flex;
-  flex-direction: column;
-  text-align: center;
-  max-width: 150px;
-  padding: 1rem;
-  font-style: italic;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  gap: 0.75rem;
+  line-height: 1.4;
 }
 
 .home-hint img {
-  max-width: 200px;
+  flex: none;
+  height: 2.25rem;
+  object-fit: contain;
+  width: 2.25rem;
 }
 </style>

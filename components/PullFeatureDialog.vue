@@ -84,9 +84,8 @@ loadFeatureContents()
 
 <style scoped>
 .PullFeatureDialog-description {
-  font-size: 0.8rem;
-  margin: 0 0 1rem 0;
-  font-style: italic;
+  color: var(--el-text-color-regular);
+  margin: 0 0 1rem;
 }
 
 .PullFeatureDialog-path {

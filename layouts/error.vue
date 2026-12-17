@@ -1,8 +1,12 @@
 <template>
-  <div>
-    <h1>An error occurred</h1>
-    <a :href="$routes.home()">Go back to home page</a>
-  </div>
+  <el-result icon="error">
+    <template #title>
+      <h1>An error occurred</h1>
+    </template>
+    <template #extra>
+      <el-button tag="a" type="primary" :href="$routes.home()">Go back to home page</el-button>
+    </template>
+  </el-result>
 </template>
 
 <script lang="ts">
@@ -14,9 +18,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-div {
-  margin-top: 5rem;
-}
-</style>

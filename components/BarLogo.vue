@@ -43,8 +43,9 @@
 
 <style scoped>
 svg {
-  width: 32px;
-  height: 32px;
-  margin: 1rem;
+  display: block;
+  flex: none;
+  height: 28px;
+  width: 28px;
 }
 </style>

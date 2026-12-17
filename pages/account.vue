@@ -1,5 +1,5 @@
 <template>
-  <el-main class="Account">
+  <el-main class="Page Account">
     <h1>Account settings</h1>
     <div class="Account-layout">
       <nav ref="nav" class="Account-nav" aria-label="Account settings">
@@ -64,7 +64,7 @@ const sections = [
   flex-direction: column;
   gap: 0.125rem;
   position: sticky;
-  top: 1rem;
+  top: calc(var(--app-header-height) + 1rem);
 }
 
 .Account-navLink {

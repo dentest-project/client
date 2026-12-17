@@ -1,5 +1,5 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <HomeHero />
   </el-main>
 </template>

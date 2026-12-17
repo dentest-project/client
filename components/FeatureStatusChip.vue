@@ -1,5 +1,5 @@
 <template>
-  <el-tag :type="statusColor" size="large" class="FeatureStatusChip">
+  <el-tag :type="statusColor" class="FeatureStatusChip" disable-transitions>
     {{ statusText }}
   </el-tag>
 </template>
@@ -21,9 +21,3 @@ const statusColor = computed(() => {
 
 const statusText = computed(() => props.status.toLocaleUpperCase().replace(/_/g, ' '))
 </script>
-
-<style lang="css" >
-.FeatureStatusChip {
-  margin-right: 12px;
-}
-</style>

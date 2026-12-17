@@ -7,12 +7,23 @@
     :content="message"
   >
     <template #reference>
-      <el-button size="small" :type="value ? 'primary' : 'default'" :disabled="disabled" @click="onClick">{{ label }}</el-button>
+      <el-button
+        size="small"
+        :type="value ? 'primary' : 'default'"
+        :plain="value"
+        :icon="value ? Check : undefined"
+        :aria-pressed="value"
+        :disabled="disabled"
+        @click="onClick"
+      >
+        {{ label }}
+      </el-button>
     </template>
   </el-popover>
 </template>
 
 <script setup lang="ts">
+import { Check } from '@element-plus/icons-vue'
 import { OrganizationPermission, ProjectPermission } from '~/types'
 
 const props = defineProps<{

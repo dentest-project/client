@@ -1,5 +1,5 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <Breadcrumb :items="breadcrumb" />
     <h1>Project "{{ project.title }}" users</h1>
     <UsersTable

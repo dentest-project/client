@@ -513,7 +513,7 @@ const breadcrumb = computed((): BreadcrumbItems => {
 <style scoped>
 .Feature-main,
 .Feature-side {
-  height: calc(100vh - 65px);
+  height: calc(100vh - var(--app-header-height));
   overflow-y: auto;
 }
 

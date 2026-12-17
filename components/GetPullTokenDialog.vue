@@ -1,12 +1,15 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" title="Get pull token">
-      <div class="GetPullTokenDialog-description">
+    <el-dialog :model-value="modelValue" title="Get pull token" width="min(35rem, calc(100vw - 2rem))" align-center @update:model-value="onDialogStatusChanged">
+      <p class="GetPullTokenDialog-description">
         As a developer, use this token to pull features alongside your code, as Gherkin files. You can use it with the Dentest CLI,
         or with the IDE plugin.
+      </p>
+      <el-input class="GetPullTokenDialog-token" :model-value="token" readonly aria-label="Pull token" />
+      <div class="DialogActions">
+        <RegenerateTokenButton @click="onRefresh" />
+        <CopyButton type="primary" @click="onCopy" />
       </div>
-      <el-text size="small" class="GetPullTokenDialog-token" type="primary">{{ token }}</el-text>
-      <CopyButton @click="onCopy" /> <RegenerateTokenButton @click="onRefresh" />
     </el-dialog>
   </client-only>
 </template>
@@ -53,14 +56,11 @@ const onRefresh = async () => {
 
 <style scoped>
 .GetPullTokenDialog-description {
-  font-size: 0.8rem;
-  margin: 0 0 1rem 0;
-  font-style: italic;
+  color: var(--el-text-color-regular);
+  margin: 0 0 1rem;
 }
 
 .GetPullTokenDialog-token {
-  padding: 8px 15px;
-  border: var(--el-border);
-  border-color: var(--el-button-border-color);
+  width: 100%;
 }
 </style>

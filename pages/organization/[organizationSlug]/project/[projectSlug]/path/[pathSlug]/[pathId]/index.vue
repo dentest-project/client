@@ -1,5 +1,5 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <Breadcrumb :items="breadcrumb" />
     <EditableTitle
       v-if="isLoggedIn && (isProject ? canChangeProject : canWrite)"
@@ -18,20 +18,38 @@
       <LeaveButton v-if="isProjectUser" label="Leave project" @left="onProjectLeft" />
       <DeleteButton v-if="canDelete" :label="deleteButtonLabel" @deleted="onDeleted" />
     </ActionsBar>
-    <el-row :gutter="20">
-      <el-col v-for="child in folder.subFolders" :span="6" :md="6" :sm="12" :xs="24">
-        <FolderCard :folder="child" :parent="folder" :project="project" :can-write="canWrite" @moved="reload" />
-      </el-col>
-      <el-col v-for="feature in folder.features" :span="6" :md="6" :sm="12" :xs="24">
-        <FeatureCard :feature="feature" :folder="folder" :project="project" :can-write="canWrite" @moved="reload" />
-      </el-col>
-    </el-row>
-    <Panel v-if="folder.subFolders.length === 0 && folder.features.length === 0 && canWrite" type="warning">
-      <el-text size="default">
-        Currently, there's nothing here. You can either create features, or folders to organize them, by clicking
-        on the dedicated buttons above.
-      </el-text>
-    </Panel>
+    <el-table v-if="rows.length > 0" :data="rows" row-key="key">
+      <el-table-column label="Name" min-width="180">
+        <template #default="{ row }">
+          <NuxtLink v-if="row.folder" class="RowLink" :to="$routes.folder(project, row.folder)">
+            <el-icon><Folder /></el-icon>
+            <span>{{ row.folder.name }}</span>
+          </NuxtLink>
+          <NuxtLink v-else class="RowLink" :to="$routes.folderFeature(project, folder, row.feature)">
+            <el-icon><Document /></el-icon>
+            <span>{{ row.feature.title }}</span>
+          </NuxtLink>
+        </template>
+      </el-table-column>
+      <el-table-column label="Status" min-width="110">
+        <template #default="{ row }">
+          <FeatureStatusChip v-if="row.feature" :status="row.feature.status" />
+          <el-text v-else type="info">Folder</el-text>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="canWrite" width="100" align="right" fixed="right">
+        <template #default="{ row }">
+          <MoveFolderAction v-if="row.folder" :folder="row.folder" :parent="folder" :project="project" @moved="reload" />
+          <MoveFeatureAction v-else :feature="row.feature" :folder="folder" :project="project" @moved="reload" />
+        </template>
+      </el-table-column>
+    </el-table>
+    <EmptyState
+      v-else-if="canWrite"
+      :icon="FolderOpened"
+      description="Currently, there's nothing here. You can either create features, or folders to organize them, by clicking on the dedicated buttons above."
+    />
+    <EmptyState v-else :icon="FolderOpened" description="There is nothing here yet." />
   </el-main>
   <CreateFolderDialog v-if="canWrite" v-model="createFolderDialog" :folder="folder" @created="reload" />
   <CreateFeatureDialog v-if="canWrite" v-model="createFeatureDialog" :folder="folder" @created="reload" />
@@ -39,6 +57,7 @@
 </template>
 
 <script setup async lang="ts">
+import { Document, Folder, FolderOpened } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import {
   RenameFolderErrorCode,
@@ -65,6 +84,10 @@ const loadFolder = () => $ketal.showFolderWithProject({
 
 const folder = ref<KetalFolder>(await loadFolder())
 const project = computed(() => folder.value.rootProject)
+const rows = computed(() => [
+  ...folder.value.subFolders.map(subFolder => ({ key: `folder-${subFolder.id}`, folder: subFolder, feature: null })),
+  ...folder.value.features.map(feature => ({ key: `feature-${feature.id}`, folder: null, feature })),
+])
 const isProject = computed(() => folder.value.parent === null)
 const folderTitle = () => isProject.value ? project.value.title : folder.value.name
 const title = ref(folderTitle())

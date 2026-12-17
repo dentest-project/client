@@ -22,7 +22,7 @@ interface Colors {
 export default defineNuxtPlugin(() => ({
   provide: {
     'colors': (): Colors => ({
-      primary: '#686de0',
+      primary: '#5746d9',
       secondary: '#003668',
       tertiary: '#27ab83',
       quaternary: '#535c68',

@@ -53,5 +53,6 @@ const handleSelect = (item: UserListItemOutput) => {
 
 .el-autocomplete.user-search {
   margin-bottom: 1rem;
+  max-width: 28rem;
 }
 </style>

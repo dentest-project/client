@@ -1,15 +1,15 @@
 <template>
-  <el-row class="actions-bar">
+  <el-space class="ActionsBar" wrap :size="8">
     <slot />
-  </el-row>
+  </el-space>
 </template>
 
-<style scoped>
-.actions-bar {
-  margin: 1rem 0 2rem;
+<style>
+.ActionsBar.el-space {
+  margin: 0.25rem 0 1.5rem;
 }
 
-.actions-bar > * {
-  margin: 0.2rem;
+.ActionsBar .el-button + .el-button {
+  margin-left: 0;
 }
 </style>

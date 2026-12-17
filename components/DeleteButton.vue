@@ -2,21 +2,21 @@
   <el-popconfirm
     title="Are you sure?"
     :icon="WarningFilled"
-    icon-color="#f56c6c"
+    icon-color="var(--el-color-danger)"
+    confirm-button-type="danger"
     :width="300"
     @confirm="$emit('deleted')"
   >
     <template #reference>
-      <el-button type="danger" plain :size="size ?? 'default'" :disabled="disabled ?? false">
-        <el-icon><DeleteFilled /></el-icon>
-        <span class="label">{{ label }}</span>
+      <el-button type="danger" text :size="size ?? 'default'" :disabled="disabled ?? false" :icon="Delete">
+        {{ label }}
       </el-button>
     </template>
   </el-popconfirm>
 </template>
 
 <script setup lang="ts">
-import { DeleteFilled, WarningFilled } from '@element-plus/icons-vue'
+import { Delete, WarningFilled } from '@element-plus/icons-vue'
 
 defineProps<{
   label: string,
@@ -26,10 +26,3 @@ defineProps<{
 
 defineEmits(['deleted'])
 </script>
-
-<style scoped>
-.label {
-  display: inline-block;
-  margin-left: 1rem;
-}
-</style>

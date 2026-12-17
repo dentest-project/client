@@ -1,33 +1,40 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <Breadcrumb :items="breadcrumb" />
     <h1>Domain model</h1>
     <ActionsBar>
       <AddDomainEntityButton v-if="canWrite" :to="$routes.projectDomainEntityCreate(project)" />
       <DomainFixturesLink :to="$routes.projectFixtures(project)" />
     </ActionsBar>
-    <Panel v-if="domainModel.length === 0" type="info">
-      {{ canWrite ? 'This project has no entities yet. Create the first one to start shaping the model.' : 'This project has no entities yet.' }}
-    </Panel>
+    <EmptyState
+      v-if="domainModel.length === 0"
+      :icon="Grid"
+      :description="canWrite ? 'This project has no entities yet. Create the first one to start shaping the model.' : 'This project has no entities yet.'"
+    />
     <template v-else>
       <DomainModelGraph :entities="domainModel" />
-      <el-row :gutter="20">
-        <el-col
-          v-for="entity in domainModel"
-          :key="entity.id"
-          :xs="24"
-          :sm="12"
-          :lg="8"
-          class="DomainModel-cardColumn"
-        >
-          <DomainEntityCard :entity="entity" :to="$routes.projectDomainEntity(project, entity.id as string)" />
-        </el-col>
-      </el-row>
+      <el-table class="DomainModel-entities" :data="domainModel" row-key="id">
+        <el-table-column label="Entity" min-width="180">
+          <template #default="{ row }">
+            <NuxtLink class="RowLink" :to="$routes.projectDomainEntity(project, row.id as string)">
+              <el-icon><Grid /></el-icon>
+              <span>{{ row.name.trim().length > 0 ? row.name : 'Untitled entity' }}</span>
+            </NuxtLink>
+          </template>
+        </el-table-column>
+        <el-table-column label="Description" min-width="320">
+          <template #default="{ row }">
+            <span v-if="row.description.trim().length > 0" class="DomainModel-description">{{ row.description }}</span>
+            <el-text v-else type="info">No description yet.</el-text>
+          </template>
+        </el-table-column>
+      </el-table>
     </template>
   </el-main>
 </template>
 
 <script setup async lang="ts">
+import { Grid } from '@element-plus/icons-vue'
 import type { KetalProject } from '~/api/ketal'
 import type { DomainEntityList } from '~/types'
 
@@ -52,7 +59,11 @@ useHead({
 </script>
 
 <style scoped>
-.DomainModel-cardColumn {
-  margin-bottom: 1.25rem;
+.DomainModel-entities {
+  margin-top: 1.5rem;
+}
+
+.DomainModel-description {
+  white-space: pre-line;
 }
 </style>

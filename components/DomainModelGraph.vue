@@ -100,9 +100,10 @@ const readCssVar = (name: string, fallback: string): string => {
 }
 
 const buildGraphStyle = () => {
+  const fontFamily = readCssVar('--app-font-family', 'sans-serif')
   const nodeBackground = readCssVar('--el-fill-color-light', '#f5f7fa')
   const nodeBorder = readCssVar('--el-border-color-dark', '#c8c9cc')
-  const nodeBorderActive = readCssVar('--el-color-primary', '#686de0')
+  const nodeBorderActive = readCssVar('--el-color-primary', '#5746d9')
   const edgeColor = readCssVar('--el-border-color-darker', '#cdd0d6')
   const textPrimary = readCssVar('--el-text-color-primary', '#303133')
   const textSecondary = readCssVar('--el-text-color-secondary', '#606266')
@@ -114,8 +115,9 @@ const buildGraphStyle = () => {
       style: {
         'background-color': nodeBackground,
         'border-color': nodeBorder,
-        'border-width': 1.5,
+        'border-width': 1,
         'color': textPrimary,
+        'font-family': fontFamily,
         'font-size': 13,
         'font-weight': 600,
         'height': 'label',
@@ -166,6 +168,7 @@ const buildGraphStyle = () => {
         'color': textSecondary,
         'control-point-weight': 0.5,
         'curve-style': 'unbundled-bezier',
+        'font-family': fontFamily,
         'font-size': 10,
         'line-color': edgeColor,
         'min-zoomed-font-size': 9,
@@ -336,12 +339,20 @@ const runLayout = () => {
   applyFocusState(focusedNodeId.value)
 }
 
+const capZoom = () => {
+  if (graph && graph.zoom() > 1) {
+    graph.zoom(1)
+    graph.center()
+  }
+}
+
 const fitGraph = () => {
   if (!graph) {
     return
   }
 
   graph.fit(undefined, 48)
+  capZoom()
 }
 
 const syncGraph = async () => {
@@ -366,6 +377,9 @@ const syncGraph = async () => {
         style: buildGraphStyle(),
         wheelSensitivity: 0.2
       })
+
+      graph.on('layoutstop', capZoom)
+      capZoom()
 
       graph.on('tap', 'node', (event: any) => {
         const nodeId = String(event.target.id() ?? '')

@@ -1,27 +1,34 @@
 <template>
-  <form @submit.prevent="onSubmit">
-    <el-input
-      v-model="username"
-      placeholder="Username"
-      required
-    />
-    <el-input
-      v-model="email"
-      type="email"
-      placeholder="Email"
-      required
-    />
-    <el-input
-      v-model="password"
-      type="text"
-      minlength="8"
-      show-word-limit
-      show-password
-      placeholder="Password"
-      required
-    />
-    <el-input type="submit" value="Register" />
-  </form>
+  <el-form label-position="top" @submit.prevent="onSubmit">
+    <el-form-item label="Username">
+      <el-input
+        v-model="username"
+        autocomplete="username"
+        required
+      />
+    </el-form-item>
+    <el-form-item label="Email">
+      <el-input
+        v-model="email"
+        type="email"
+        autocomplete="email"
+        required
+      />
+    </el-form-item>
+    <el-form-item label="Password">
+      <el-input
+        v-model="password"
+        type="text"
+        autocomplete="new-password"
+        minlength="8"
+        show-word-limit
+        show-password
+        required
+      />
+      <el-text class="AuthCard-hint" type="info" size="small">Use at least 8 characters.</el-text>
+    </el-form-item>
+    <el-button class="AuthCard-submit" type="primary" native-type="submit">Register</el-button>
+  </el-form>
 </template>
 
 <script setup lang="ts">
@@ -43,10 +50,3 @@ const onSubmit = () => {
   })
 }
 </script>
-
-<style scoped>
-form .el-input {
-  margin: 0.5rem;
-  display: block;
-}
-</style>

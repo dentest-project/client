@@ -1,8 +1,14 @@
 <template>
   <NuxtLayout name="default">
-    <el-main>
-      <h1>{{ error.statusCode }} {{ errorTitle }}</h1>
-      <p>{{ errorDescription }}</p>
+    <el-main class="Page">
+      <el-result :icon="error.statusCode >= 500 ? 'error' : 'warning'" :sub-title="errorDescription">
+        <template #title>
+          <h1>{{ error.statusCode }} {{ errorTitle }}</h1>
+        </template>
+        <template #extra>
+          <el-button tag="a" type="primary" href="/">Go to home page</el-button>
+        </template>
+      </el-result>
     </el-main>
   </NuxtLayout>
 </template>

@@ -1,18 +1,25 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" title="Create a project">
-      <form @submit.prevent="onSubmit">
-        <el-input v-model="projectName" placeholder="Project name" autofocus required clearable />
-        <el-select v-model="projectVisibility">
-          <el-option
-            v-for="visibility of visibilities"
-            :key="visibility.value"
-            :label="visibility.label"
-            :value="visibility.value"
-          />
-        </el-select>
-        <el-input type="submit" value="Create project" />
-      </form>
+    <el-dialog :model-value="modelValue" title="Create a project" width="min(30rem, calc(100vw - 2rem))" align-center @update:model-value="onDialogStatusChanged">
+      <el-form label-position="top" @submit.prevent="onSubmit">
+        <el-form-item label="Project name">
+          <el-input v-model="projectName" autofocus required clearable />
+        </el-form-item>
+        <el-form-item label="Visibility">
+          <el-select v-model="projectVisibility">
+            <el-option
+              v-for="visibility of visibilities"
+              :key="visibility.value"
+              :label="visibility.label"
+              :value="visibility.value"
+            />
+          </el-select>
+        </el-form-item>
+        <div class="DialogActions">
+          <el-button @click="onDialogStatusChanged(false)">Cancel</el-button>
+          <el-button type="primary" native-type="submit">Create project</el-button>
+        </div>
+      </el-form>
     </el-dialog>
   </client-only>
 </template>
@@ -106,9 +113,3 @@ const visibilities = computed(() => props.organization ? [
   },
 ])
 </script>
-
-<style scoped>
-.el-input, .el-select {
-  margin: 0.5rem;
-}
-</style>

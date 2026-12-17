@@ -1,12 +1,14 @@
 <template>
   <client-only>
-    <el-dialog :model-value="modelValue" @update:model-value="onDialogStatusChanged" :title="`Move feature '${feature.title}'`">
+    <el-dialog :model-value="modelValue" :title="`Move feature '${feature.title}'`" width="min(30rem, calc(100vw - 2rem))" align-center append-to-body @update:model-value="onDialogStatusChanged">
+      <el-text class="MoveDialog-help" type="info">Choose the folder to move it to.</el-text>
       <FolderTree
         v-if="tree.length > 0"
         :default="folder"
         :tree="tree"
         @update:model-value="onDestinationSelected"
       />
+      <el-skeleton v-else :rows="3" animated />
     </el-dialog>
   </client-only>
 </template>

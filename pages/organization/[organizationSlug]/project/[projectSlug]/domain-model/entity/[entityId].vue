@@ -1,5 +1,5 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <Breadcrumb :items="breadcrumb" />
     <DomainEntityEditor
       :can-write="canWrite"

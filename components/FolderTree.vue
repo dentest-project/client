@@ -41,6 +41,6 @@ const onChange = (value: TreeElement) => {
 
 <style scoped>
 .disabled {
-  color: #777;
+  color: var(--el-text-color-disabled);
 }
 </style>

@@ -1,18 +1,22 @@
 <template>
   <UserSearch :search-within-organization-id="searchUsersWithinOrganizationId" @selected="onUserAdd" />
-  <table class="el-table el-table--striped">
-    <tbody>
-    <UsersTableRow
-      v-for="(user, index) in sortedUsers"
-      :key="user.user.id"
-      :user="user"
-      :row-index="index"
-      :context="context"
-      @update:permissions="onUserUpdated"
-      @remove="onUserRemoved"
-    />
-    </tbody>
-  </table>
+  <el-table :data="sortedUsers" :row-key="(row) => row.user.id" empty-text="No member yet. Search a user above to add one.">
+    <el-table-column label="Member" min-width="140">
+      <template #default="{ row }">
+        <span class="UsersTable-username">{{ row.user.username }}</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="Permissions" min-width="320">
+      <template #default="{ row }">
+        <UserPermissions :user="row" :context="context" @update:permissions="onUserUpdated" />
+      </template>
+    </el-table-column>
+    <el-table-column width="170" align="right" fixed="right">
+      <template #default="{ row }">
+        <LeaveButton label="Remove user" @left="onUserRemoved({ ...row })" />
+      </template>
+    </el-table-column>
+  </el-table>
 </template>
 
 <script setup lang="ts">
@@ -47,7 +51,7 @@ const onUserRemoved = (user: OrganizationMemberOutput | ProjectMemberOutput) => 
 </script>
 
 <style scoped>
-table {
-  width: 100%;
+.UsersTable-username {
+  font-weight: 500;
 }
 </style>

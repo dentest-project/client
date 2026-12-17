@@ -1,18 +1,20 @@
 <template>
-  <form @submit.prevent="onSubmit">
-    <el-input
-      v-model="password"
-      placeholder="New password"
-      type="password"
-      minlength="8"
-      maxlength="100"
-      show-password
-      show-word-limit
-      required
-      hint="Please use a minimum of 8 chars"
-    />
-    <el-input type="submit" value="Reset my password" />
-  </form>
+  <el-form label-position="top" @submit.prevent="onSubmit">
+    <el-form-item label="New password">
+      <el-input
+        v-model="password"
+        type="password"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="100"
+        show-password
+        show-word-limit
+        required
+      />
+      <el-text class="AuthCard-hint" type="info" size="small">Use at least 8 characters.</el-text>
+    </el-form-item>
+    <el-button class="AuthCard-submit" type="primary" native-type="submit">Reset my password</el-button>
+  </el-form>
 </template>
 
 <script setup lang="ts">
@@ -30,9 +32,3 @@ const onSubmit = () => {
   })
 }
 </script>
-
-<style scoped>
-form .el-input {
-  margin: 0.5rem;
-}
-</style>

@@ -1,16 +1,11 @@
 <template>
-  <main>
-    <el-main>
-      <h1>Log in</h1>
-      <LoginForm @submit="onSubmit" />
-      <div class="login-switch-to-register">
-        <NuxtLink :to="$routes.register()">Don't have an account yet? Register instead ;)</NuxtLink>
-      </div>
-      <div class="login-switch-to-reset-password">
-        <NuxtLink :to="$routes.resetPassword()">Forgot your password?</NuxtLink>
-      </div>
-    </el-main>
-  </main>
+  <AuthCard title="Log in">
+    <LoginForm @submit="onSubmit" />
+    <template #footer>
+      <NuxtLink class="login-switch-to-register" :to="$routes.register()">Don't have an account yet? Register instead ;)</NuxtLink>
+      <NuxtLink class="login-switch-to-reset-password" :to="$routes.resetPassword()">Forgot your password?</NuxtLink>
+    </template>
+  </AuthCard>
 </template>
 
 <script setup lang="ts">
@@ -75,9 +70,3 @@ const onSubmit = async (data: LoginParams): Promise<void> => {
   }
 }
 </script>
-
-<style scoped>
-.login-switch-to-register {
-  margin-top: 2rem;
-}
-</style>

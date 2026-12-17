@@ -1,19 +1,25 @@
 <template>
-  <el-card>
+  <el-card shadow="never">
     <template #header>
-      <h3>
+      <h3 class="IssueTrackerConfigurationForm-title">
         <IssueTrackerIcon class="IssueTrackerConfigurationForm-icon" :issue-tracker="issueTrackerConfiguration.issueTracker" />
         {{ props.issueTrackerConfiguration.issueTracker.toUpperCase() }}
       </h3>
     </template>
-    <el-form class="IssueTrackerConfigurationForm-inputs" @submit.prevent="onSave">
-      <el-input label="Tracker URL" placeholder="Tracker URL" v-model="apiUrl" />
-      <el-input label="User identifier" placeholder="User identifier" v-model="userIdentifier" />
-      <el-input label="Access token" placeholder="Access token" type="password" v-model="accessToken" />
+    <el-form label-position="top" @submit.prevent="onSave">
+      <el-form-item label="Tracker URL">
+        <el-input v-model="apiUrl" />
+      </el-form-item>
+      <el-form-item label="User identifier">
+        <el-input v-model="userIdentifier" />
+      </el-form-item>
+      <el-form-item label="Access token">
+        <el-input v-model="accessToken" type="password" />
+      </el-form-item>
     </el-form>
-    <div class="IssueTrackerConfigurationForm-actions">
-      <DeleteButton label="Delete configuration" size="small" :disabled="loading" @deleted="onDelete" />
-      <SaveButton label="Save configuration" size="small" :disabled="loading" @click.stop="onSave" />
+    <div class="DialogActions">
+      <DeleteButton label="Delete configuration" :disabled="loading" @deleted="onDelete" />
+      <SaveButton label="Save configuration" :disabled="loading" @click.stop="onSave" />
     </div>
   </el-card>
 </template>
@@ -105,15 +111,10 @@ watchEffect(() => {
 </script>
 
 <style lang="css">
-.IssueTrackerConfigurationForm-inputs {
+.IssueTrackerConfigurationForm-title {
+  align-items: center;
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.IssueTrackerConfigurationForm-actions {
-  padding: 1rem 0;
-  text-align: right;
+  gap: 0.5rem;
 }
 
 .IssueTrackerConfigurationForm-icon {

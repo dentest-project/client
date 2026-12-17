@@ -1,25 +1,12 @@
 <template>
-  <NuxtLink class="el-button" :to="to">
-    <el-icon><Document /></el-icon>
-    <span class="label">Open fixtures</span>
-  </NuxtLink>
+  <el-button :tag="NuxtLink" :to="to" :icon="Document">Open fixtures</el-button>
 </template>
 
 <script setup lang="ts">
 import { Document } from '@element-plus/icons-vue'
+import { NuxtLink } from '#components'
 
 defineProps<{
   to: string
 }>()
 </script>
-
-<style scoped>
-.label {
-  display: inline-block;
-  margin-left: 1rem;
-}
-
-a {
-  text-decoration: none;
-}
-</style>

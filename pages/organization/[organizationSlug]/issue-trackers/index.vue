@@ -1,10 +1,10 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <Breadcrumb :items="breadcrumb" />
     <h1>Organization "{{ organization.name }}" issue trackers</h1>
 
-    <el-row>
-      <el-col v-for="configuration in configurations" :span="6" :md="6" :sm="12" :xs="24">
+    <el-row :gutter="20">
+      <el-col v-for="configuration in configurations" :key="configuration.issueTracker" :lg="8" :md="12" :sm="24" :xs="24">
         <IssueTrackerConfigurationForm
           :issue-tracker-configuration="configuration"
           :organization="organization"

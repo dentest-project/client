@@ -1,5 +1,5 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <h1 v-if="!isLoggedIn || !canChangeOrganization">{{ organizationName }}</h1>
     <EditableTitle v-else v-model="organizationName" label="Organization name" @submit="onNameSubmitted" />
     <ActionsBar>
@@ -9,21 +9,18 @@
       <LeaveButton v-if="isOrganizationUser" label="Leave organization" @left="onOrganizationLeft" />
       <DeleteButton v-if="canAdministrateOrganization" label="Delete organization" @deleted="onOrganizationDeleted" />
     </ActionsBar>
-    <el-row :gutter="20">
-      <el-col v-for="project in projects" :span="6" :md="6" :sm="12" :xs="24">
-        <ProjectCard :project="project" />
-      </el-col>
-    </el-row>
-    <Panel v-if="projects.length === 0 && isOrganizationUser" type="warning">
-      <el-text size="default">
-        This organization has no project yet. You can create one by clicking on the button above.
-      </el-text>
-    </Panel>
+    <ProjectsTable v-if="projects.length > 0" :projects="projects" />
+    <EmptyState
+      v-else-if="isOrganizationUser"
+      :icon="DataBoard"
+      description="This organization has no project yet. You can create one by clicking on the button above."
+    />
   </el-main>
   <CreateProjectDialog v-model="createProjectDialog" :organization="organization" @created="onProjectCreated" />
 </template>
 
 <script setup async lang="ts">
+import { DataBoard } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import { RenameOrganizationErrorCode, isKetalJsonRpcError } from '~/api/ketal'
 import { isAuthenticated } from '~/helpers/auth'

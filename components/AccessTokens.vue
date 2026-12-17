@@ -94,13 +94,13 @@
           <span v-else class="AccessTokens-muted">Never</span>
         </template>
       </el-table-column>
-      <el-table-column label="Last used" min-width="150">
+      <el-table-column label="Last used" min-width="190">
         <template #default="{ row }">
           <span v-if="row.lastUsedAt">{{ new Date(row.lastUsedAt).toLocaleString() }}</span>
           <span v-else class="AccessTokens-muted">Never</span>
         </template>
       </el-table-column>
-      <el-table-column align="right" min-width="110">
+      <el-table-column align="right" width="110" fixed="right">
         <template #default="{ row }">
           <el-popconfirm
             :title="`Revoke ${row.name}? Whatever uses it will stop working at once.`"

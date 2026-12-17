@@ -1,8 +1,8 @@
 <template>
   <el-tag
-    :color="tag.color + (outline ? '55' : '')"
+    :color="outline ? 'transparent' : tag.color"
     :class="['TagChip', (hoverable && 'TagChip--hoverable')]"
-    :style="{ color: `${textColor}${outline ? '55': ''}` }"
+    :style="{ color: outline ? 'var(--el-text-color-regular)' : textColor, borderColor: tag.color }"
     disable-transitions
   >
     {{ tag.name }}

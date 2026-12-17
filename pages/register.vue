@@ -1,13 +1,12 @@
 <template>
-  <el-main>
-    <h1>Register</h1>
+  <AuthCard title="Register">
     <RegisterForm @submit="onSubmit" />
-    <div class="register-switch-to-login">
-      <NuxtLink :to="$routes.login()">
+    <template #footer>
+      <NuxtLink class="register-switch-to-login" :to="$routes.login()">
         Already have an account? Log in instead ;)
       </NuxtLink>
-    </div>
-  </el-main>
+    </template>
+  </AuthCard>
 </template>
 
 <script setup lang="ts">
@@ -64,9 +63,3 @@ const onSubmit = async (data: RegisterParams): Promise<void> => {
   }
 }
 </script>
-
-<style scoped>
-.register-switch-to-login {
-  margin-top: 2rem;
-}
-</style>

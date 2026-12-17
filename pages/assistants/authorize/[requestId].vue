@@ -1,7 +1,7 @@
 <template>
-  <el-main>
+  <el-main class="Page">
     <h1>Connect an assistant</h1>
-    <el-card v-if="request" class="AssistantAuthorization">
+    <el-card v-if="request" class="AssistantAuthorization" shadow="never">
       <p>
         <strong>{{ request.assistantName }}</strong> asks to use Dentest on your behalf.
       </p>

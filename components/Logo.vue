@@ -55,8 +55,7 @@
 
 <style scoped>
 svg {
-  width: 32px;
   height: 32px;
-  margin: 1rem;
+  width: 32px;
 }
 </style>

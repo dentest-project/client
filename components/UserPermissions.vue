@@ -1,21 +1,16 @@
 <template>
-  <tr :class="rowClass">
-    <td>{{ user.user.username }}</td>
-    <td>
-      <UserPermissionSwitch
-        v-for="permission in displayedPermissions"
-        :label="permission.label"
-        :message="permission.message"
-        :value="permission.value"
-        :permission="permission.permission"
-        :disabled="permission.disabled"
-        @update:value="onValueUpdated"
-      />
-    </td>
-    <td>
-      <LeaveButton label="Remove user" @left="onRemove" />
-    </td>
-  </tr>
+  <el-space wrap :size="6">
+    <UserPermissionSwitch
+      v-for="permission in displayedPermissions"
+      :key="permission.permission"
+      :label="permission.label"
+      :message="permission.message"
+      :value="permission.value"
+      :permission="permission.permission"
+      :disabled="permission.disabled"
+      @update:value="onValueUpdated"
+    />
+  </el-space>
 </template>
 
 <script setup lang="ts">
@@ -24,8 +19,7 @@ import { Context, OrganizationPermission, ProjectPermission } from '~/types'
 
 const props = defineProps<{
   context: Context,
-  user: OrganizationMemberOutput | ProjectMemberOutput,
-  rowIndex: number
+  user: OrganizationMemberOutput | ProjectMemberOutput
 }>()
 
 interface PermissionUpdate {
@@ -33,18 +27,7 @@ interface PermissionUpdate {
   value: boolean
 }
 
-const emit = defineEmits(['remove', 'update:permissions'])
-
-const rowClass = computed(() => ({
-  'users-table-row--even': props.rowIndex % 2 === 0,
-  'users-table-row--odd': props.rowIndex % 2 !== 0,
-}))
-
-const onRemove = () => {
-  emit('remove', {
-    ...props.user
-  })
-}
+const emit = defineEmits(['update:permissions'])
 
 const onValueUpdated = (v: PermissionUpdate) => {
   const permissions = props.user.permissions as Array<ProjectPermission | OrganizationPermission>
@@ -131,25 +114,3 @@ const displayedPermissions = computed(() => {
   ]
 })
 </script>
-
-<style scoped>
-td {
-  transition: background-color 0.2s ease;
-}
-
-tr.users-table-row--even td {
-  background-color: var(--el-bg-color);
-}
-
-tr.users-table-row--odd td {
-  background-color: var(--el-fill-color-lighter);
-}
-
-tr:hover td {
-  background-color: var(--el-color-primary-light-9);
-}
-
-td:last-of-type {
-  text-align: right;
-}
-</style>
