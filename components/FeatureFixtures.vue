@@ -77,13 +77,14 @@
     <div v-if="!embedded && editing" class="FeatureFixtures-steps" @click.stop>
       <ScenarioStepPicker @pick="onStepPicked" />
       <span class="FeatureFixtures-hint">or drag one from the library</span>
+      <FeaturesWithBackgroundSelector :project="project" @update:model-value="onBackgroundCopied" />
     </div>
   </component>
 </template>
 
 <script setup lang="ts">
 import { Close, Plus } from '@element-plus/icons-vue'
-import type { FeatureFixtureTableOutput, KetalProject } from '~/api/ketal'
+import type { FeatureFixtureTableOutput, FeatureSummaryOutput, KetalProject } from '~/api/ketal'
 import { useFeatureEditor } from '~/helpers/featureEditor'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import { useStepStore } from '~/store/step'
@@ -129,19 +130,37 @@ const onStop = (fixtureId: string) => {
   editor.apply((featureId) => $ketal.stopUsingFixtureInFeature({ featureId, fixtureId }))
 }
 
+const createBackground = async (featureId: string) => {
+  const { scenarios } = await $ketal.addScenario({ featureId, title: '' })
+  const scenarioId = scenarios[scenarios.length - 1].id
+
+  for (let position = scenarios.length - 1; position > 0; position -= 1) {
+    await $ketal.moveScenarioUp({ featureId, scenarioId })
+  }
+
+  await $ketal.turnScenarioIntoBackground({ featureId, scenarioId })
+
+  return scenarioId
+}
+
 const onStepPicked = (step: Step) => {
-  editor.apply(async (featureId) => {
-    const { scenarios } = await $ketal.addScenario({ featureId, title: '' })
-    const scenarioId = scenarios[scenarios.length - 1].id
+  editor.apply(async (featureId) => $ketal.addStepToScenario({
+    featureId,
+    scenarioId: await createBackground(featureId),
+    stepId: step.id,
+  }))
+}
 
-    for (let position = scenarios.length - 1; position > 0; position -= 1) {
-      await $ketal.moveScenarioUp({ featureId, scenarioId })
-    }
+const onBackgroundCopied = (source?: FeatureSummaryOutput) => {
+  if (!source) {
+    return
+  }
 
-    await $ketal.turnScenarioIntoBackground({ featureId, scenarioId })
-
-    return $ketal.addStepToScenario({ featureId, scenarioId, stepId: step.id })
-  })
+  editor.apply(async (featureId) => $ketal.copyBackgroundFromFeature({
+    featureId,
+    backgroundId: await createBackground(featureId),
+    sourceFeatureId: source.id,
+  }))
 }
 
 const onDrop = () => {
