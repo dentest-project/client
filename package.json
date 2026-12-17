@@ -48,7 +48,9 @@
     "vue-slicksort": "^2.0.5"
   },
   "overrides": {
-    "flatted": "^3.4.2"
+    "flatted": "^3.4.2",
+    "readdir-glob": "^4.0.0",
+    "tar": "^8.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
