@@ -43,6 +43,23 @@
         alt="Jira"
         content="Jira integration"
       />
+      <HomeHint content="AI agents integration">
+        <template #media>
+          <span class="HomeHero-agents">
+            <img class="HomeHero-agent HomeHero-agent--spark" src="/claude-logo.svg" alt="Claude" />
+            <img
+              class="HomeHero-agent HomeHero-agent--symbol HomeHero-agent--onLight"
+              src="/openai-logo-black.svg"
+              alt="OpenAI Codex"
+            />
+            <img
+              class="HomeHero-agent HomeHero-agent--symbol HomeHero-agent--onDark"
+              src="/openai-logo-white.svg"
+              alt="OpenAI Codex"
+            />
+          </span>
+        </template>
+      </HomeHint>
     </div>
   </section>
 </template>
@@ -76,11 +93,44 @@ const isNarrow = useMediaQuery('(max-width: 640px)')
 
 .HomeHero-hints {
   border-top: 1px solid var(--el-border-color);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 1.5rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-content: space-between;
   margin-top: 4rem;
   padding-top: 2rem;
+}
+
+.HomeHero-hints > * {
+  max-width: 13.75rem;
+}
+
+.HomeHero-agents {
+  align-items: center;
+  display: flex;
+  flex: none;
+  height: 2.25rem;
+}
+
+.HomeHero-agent--spark {
+  height: 1.75rem;
+  margin-left: 0.25rem;
+  width: 1.75rem;
+}
+
+.HomeHero-agent--symbol {
+  height: 3.5rem;
+  margin: 0 -0.625rem 0 -0.375rem;
+  width: 3.5rem;
+}
+
+.HomeHero-agent--onDark,
+html.dark .HomeHero-agent--onLight {
+  display: none;
+}
+
+html.dark .HomeHero-agent--onDark {
+  display: block;
 }
 
 @media (max-width: 640px) {
@@ -97,8 +147,17 @@ const isNarrow = useMediaQuery('(max-width: 640px)')
   }
 
   .HomeHero-hints {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-top: 2.5rem;
+  }
+
+  .HomeHero-hints > * {
+    max-width: none;
+  }
+
+  .HomeHero-hints > :last-child {
+    grid-column: 1 / -1;
   }
 }
 </style>

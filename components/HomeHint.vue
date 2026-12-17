@@ -1,6 +1,8 @@
 <template>
   <div class="home-hint">
-    <img :src="image" :alt="alt" />
+    <slot name="media">
+      <img :src="image" :alt="alt" />
+    </slot>
     <span>{{ content }}</span>
   </div>
 </template>
@@ -9,11 +11,11 @@
 const { image, alt, content } = defineProps({
   image: {
     type: String,
-    required: true,
+    default: '',
   },
   alt: {
     type: String,
-    required: true,
+    default: '',
   },
   content: {
     type: String,
