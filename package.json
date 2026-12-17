@@ -14,7 +14,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@element-plus/nuxt": "^1.1.5",
+    "@element-plus/nuxt": "^1.2.1",
     "@faker-js/faker": "^10.6.0",
     "@nuxt/devtools": "^3.4.2",
     "@pinia/nuxt": "^0.11.3",
