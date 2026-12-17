@@ -4,6 +4,9 @@
     v-if="embedded ? (tables.length > 0 || editing) : (canWrite || tables.length > 0)"
     :class="['FeatureFixtures', embedded ? 'FeatureFixtures--embedded' : 'FeatureFixtures--alone']"
     :aria-label="embedded ? undefined : 'Background'"
+    @dragenter.prevent="() => {}"
+    @dragover.prevent="() => {}"
+    @drop.prevent="onDrop"
   >
     <h2 v-if="!embedded" class="FeatureFixtures-chip">Background</h2>
     <div v-for="(table, i) in tables" :key="table.entity.id" class="FeatureFixtures-group">
@@ -62,14 +65,18 @@
       </el-select>
       <p v-if="tables.length === 0" class="FeatureFixtures-description">
         <template v-if="available.length > 0">
-          Fixtures of the domain model open the background: every scenario starts with them.
+          Steps and fixtures added here run before every scenario.
         </template>
         <template v-else>
           This project has no fixture yet.
           <NuxtLink :to="$routes.projectFixtures(project)">Create fixtures in the domain model</NuxtLink>
-          to open the background with them.
+          to use them here.
         </template>
       </p>
+    </div>
+    <div v-if="!embedded && editing" class="FeatureFixtures-steps" @click.stop>
+      <ScenarioStepPicker @pick="onStepPicked" />
+      <span class="FeatureFixtures-hint">or drag one from the library</span>
     </div>
   </component>
 </template>
@@ -79,6 +86,8 @@ import { Close, Plus } from '@element-plus/icons-vue'
 import type { FeatureFixtureTableOutput, KetalProject } from '~/api/ketal'
 import { useFeatureEditor } from '~/helpers/featureEditor'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
+import { useStepStore } from '~/store/step'
+import type { Step } from '~/types'
 
 const props = withDefaults(defineProps<{
   tables: FeatureFixtureTableOutput[]
@@ -96,6 +105,7 @@ const editing = computed(() => props.canWrite && (props.editing ?? true))
 const { $ketal, $routes } = useNuxtApp()
 const editor = useFeatureEditor()
 const featureFixtures = useFeatureFixtures()
+const { getMovingStep } = useStepStore()
 
 const available = computed(() => {
   const fixtures = (featureFixtures?.fixtures.value ?? [])
@@ -117,6 +127,29 @@ const onUse = (fixtureId: string) => {
 
 const onStop = (fixtureId: string) => {
   editor.apply((featureId) => $ketal.stopUsingFixtureInFeature({ featureId, fixtureId }))
+}
+
+const onStepPicked = (step: Step) => {
+  editor.apply(async (featureId) => {
+    const { scenarios } = await $ketal.addScenario({ featureId, title: '' })
+    const scenarioId = scenarios[scenarios.length - 1].id
+
+    for (let position = scenarios.length - 1; position > 0; position -= 1) {
+      await $ketal.moveScenarioUp({ featureId, scenarioId })
+    }
+
+    await $ketal.turnScenarioIntoBackground({ featureId, scenarioId })
+
+    return $ketal.addStepToScenario({ featureId, scenarioId, stepId: step.id })
+  })
+}
+
+const onDrop = () => {
+  const droppedStep = getMovingStep()
+
+  if (!props.embedded && editing.value && droppedStep) {
+    onStepPicked(droppedStep)
+  }
 }
 </script>
 
@@ -167,6 +200,20 @@ const onStop = (fixtureId: string) => {
   font-size: 0.875rem;
   margin: 0;
   min-width: 14rem;
+}
+
+.FeatureFixtures-steps {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-left: calc(var(--gherkin-keyword-width) + var(--gherkin-gap));
+  margin-top: 0.75rem;
+}
+
+.FeatureFixtures-hint {
+  color: var(--el-text-color-secondary);
+  font-size: 0.875rem;
 }
 
 .FeatureFixtures-add {

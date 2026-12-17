@@ -34,6 +34,12 @@
           <IconAction v-if="canMoveUp" label="Move up" :icon="Top" @click="onMoveUp" />
           <IconAction v-if="canMoveDown" label="Move down" :icon="Bottom" @click="onMoveDown" />
           <IconAction v-if="!isBackground" label="Duplicate" :icon="CopyDocument" @click="onDuplicate" />
+          <IconAction
+            v-if="shouldDisplayBackgroundSwitch"
+            :label="isBackground ? 'Turn into a scenario' : 'Turn into the background'"
+            :icon="Switch"
+            @click="onTypeChange"
+          />
           <el-dropdown trigger="click" placement="bottom-end" @command="onCommand">
             <el-button class="ScenarioContent-more" size="small" text :aria-label="isBackground ? 'More actions on the background' : 'More actions on this scenario'">
               <el-icon><MoreFilled /></el-icon>
@@ -112,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Bottom, Check, CopyDocument, EditPen, MoreFilled, Top } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowUp, Bottom, Check, CopyDocument, EditPen, MoreFilled, Switch, Top } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import type { FeatureSummaryOutput, KetalProject } from '~/api/ketal'
 import FeaturesWithBackgroundSelector from '~/components/FeaturesWithBackgroundSelector.vue'
