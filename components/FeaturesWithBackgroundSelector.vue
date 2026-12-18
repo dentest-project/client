@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import type { FeatureSummaryOutput } from '~/api/ketal'
+import { useFeatureEditor } from '~/helpers/featureEditor'
 
 const props = defineProps<{
   modelValue?: FeatureSummaryOutput,
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>()
 
 const { $ketal } = useNuxtApp()
+const editor = useFeatureEditor()
 
 const features = ref<FeatureSummaryOutput[]>([])
 
@@ -35,7 +37,9 @@ const onUpdate = (newValue: string) => {
 }
 
 onMounted(async () => {
-  features.value = await $ketal.listProjectFeaturesWithBackground({ projectId: props.project.id })
+  const featuresWithBackground = await $ketal.listProjectFeaturesWithBackground({ projectId: props.project.id })
+
+  features.value = featuresWithBackground.filter((feature) => feature.id !== editor.featureId())
 })
 
 const selectValue = computed(() => props.modelValue?.id)
