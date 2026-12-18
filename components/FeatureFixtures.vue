@@ -2,10 +2,11 @@
   <component
     :is="embedded ? 'div' : 'section'"
     v-if="embedded ? (tables.length > 0 || editing) : (canWrite || tables.length > 0)"
-    :class="['FeatureFixtures', embedded ? 'FeatureFixtures--embedded' : 'FeatureFixtures--alone']"
+    :class="['FeatureFixtures', embedded ? 'FeatureFixtures--embedded' : 'FeatureFixtures--alone StepDropZone', highlighted && 'StepDropZone--highlighted']"
     :aria-label="embedded ? undefined : 'Background'"
     @dragenter.prevent="() => {}"
-    @dragover.prevent="() => {}"
+    @dragover.prevent="onDragOver"
+    @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
     <h2 v-if="!embedded" class="FeatureFixtures-chip">Background</h2>
@@ -87,7 +88,7 @@ import { Close, Plus } from '@element-plus/icons-vue'
 import type { FeatureFixtureTableOutput, FeatureSummaryOutput, KetalProject } from '~/api/ketal'
 import { useFeatureEditor } from '~/helpers/featureEditor'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
-import { useStepStore } from '~/store/step'
+import { useStepDropZone } from '~/helpers/stepDropZone'
 import type { Step } from '~/types'
 
 const props = withDefaults(defineProps<{
@@ -106,7 +107,6 @@ const editing = computed(() => props.canWrite && (props.editing ?? true))
 const { $ketal, $routes } = useNuxtApp()
 const editor = useFeatureEditor()
 const featureFixtures = useFeatureFixtures()
-const { getMovingStep } = useStepStore()
 
 const available = computed(() => {
   const fixtures = (featureFixtures?.fixtures.value ?? [])
@@ -163,13 +163,7 @@ const onBackgroundCopied = (source?: FeatureSummaryOutput) => {
   }))
 }
 
-const onDrop = () => {
-  const droppedStep = getMovingStep()
-
-  if (!props.embedded && editing.value && droppedStep) {
-    onStepPicked(droppedStep)
-  }
-}
+const { highlighted, onDragOver, onDragLeave, onDrop } = useStepDropZone(onStepPicked, () => !props.embedded && editing.value)
 </script>
 
 <style scoped>

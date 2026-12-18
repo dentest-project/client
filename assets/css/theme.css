@@ -264,6 +264,12 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+section.StepDropZone.StepDropZone--highlighted {
+  border-color: var(--el-color-primary);
+  border-style: dashed;
+  box-shadow: 0 0 0 3px var(--el-color-primary-light-8);
+}
+
 .Page.el-main {
   margin: 0 auto;
   max-width: var(--app-page-width);

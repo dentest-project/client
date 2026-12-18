@@ -2,9 +2,10 @@
   <section
     :class="[
       'ScenarioContent',
+      'StepDropZone',
       isBackground && 'ScenarioContent--background',
       editing && 'ScenarioContent--editing',
-      draggedOver && getMovingStep() && 'ScenarioContent--draggedOver',
+      highlighted && 'StepDropZone--highlighted',
     ]"
     :aria-label="isBackground ? 'Background' : (scenario.title || 'Untitled scenario')"
     @dragenter.prevent="() => {}"
@@ -125,7 +126,7 @@ import FeaturesWithBackgroundSelector from '~/components/FeaturesWithBackgroundS
 import { applyTagChanges, useFeatureEditor } from '~/helpers/featureEditor'
 import { useFeatureFixtures } from '~/helpers/featureFixtures'
 import { examplesInputOf } from '~/helpers/featureScenarios'
-import { useStepStore } from '~/store/step'
+import { useStepDropZone } from '~/helpers/stepDropZone'
 import {
   Delay,
   Mode,
@@ -135,7 +136,6 @@ import {
   type Tag
 } from '~/types'
 
-const { getMovingStep } = useStepStore()
 const { $ketal } = useNuxtApp()
 const editor = useFeatureEditor()
 const featureFixtures = useFeatureFixtures()
@@ -151,7 +151,6 @@ const props = defineProps<{
 }>()
 
 const title = ref(props.scenario.title)
-const draggedOver = ref(false)
 const mode = ref(props.startEditing && props.canWrite ? Mode.Edit : Mode.View)
 const featuresToCopyBackgroundFrom = ref<FeatureSummaryOutput>()
 const minimized = ref(false)
@@ -185,25 +184,7 @@ const addStep = (step: Step) => {
   editor.apply((featureId) => $ketal.addStepToScenario({ featureId, scenarioId: scenarioId(), stepId: step.id }))
 }
 
-const onDragOver = () => {
-  draggedOver.value = true
-}
-
-const onDragLeave = (event: DragEvent) => {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
-    draggedOver.value = false
-  }
-}
-
-const onDrop = () => {
-  draggedOver.value = false
-
-  const droppedStep = getMovingStep()
-
-  if (droppedStep) {
-    addStep(droppedStep)
-  }
-}
+const { highlighted, onDragOver, onDragLeave, onDrop } = useStepDropZone(addStep)
 
 const onStepPicked = (step: Step) => {
   addStep(step)
@@ -308,12 +289,6 @@ watch(() => props.scenario, (newScenario) => {
 .ScenarioContent--editing {
   border-color: var(--el-color-primary-light-5);
   box-shadow: 0 0 0 3px var(--el-color-primary-light-9);
-}
-
-.ScenarioContent--draggedOver {
-  border-color: var(--el-color-primary);
-  border-style: dashed;
-  box-shadow: 0 0 0 3px var(--el-color-primary-light-8);
 }
 
 .ScenarioContent-header {
