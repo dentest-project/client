@@ -1,5 +1,6 @@
 <template>
   <el-main class="Page">
+    <ProjectNav :project="project" active="domain" />
     <Breadcrumb :items="breadcrumb" />
     <DomainFixtureEditor
       :can-write="canWrite"

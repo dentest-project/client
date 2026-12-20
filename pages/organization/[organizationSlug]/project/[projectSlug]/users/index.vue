@@ -1,7 +1,6 @@
 <template>
   <el-main class="Page">
-    <Breadcrumb :items="breadcrumb" />
-    <h1>Project "{{ project.title }}" users</h1>
+    <ProjectNav :project="project" active="members" heading />
     <UsersTable
       :context="Context.Project"
       :users="users"
@@ -22,12 +21,9 @@ import {
   isKetalJsonRpcError,
 } from '~/api/ketal'
 import type { ProjectMemberOutput, UserListItemOutput } from '~/api/ketal'
-import {
-  type BreadcrumbItems,
-  Context,
-} from '~/types'
+import { Context } from '~/types'
 
-const { $ketal, $routes } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { params } = useRoute()
 
 const project = ref(await $ketal.showProject({
@@ -129,29 +125,6 @@ const onUserUpdated = async (user: ProjectMemberOutput) => {
 const reload = async () => {
   users.value = await loadUsers()
 }
-
-const breadcrumb = computed((): BreadcrumbItems => (
-  project.value.organization
-    ? [
-        {
-          text: project.value.organization.name,
-          href: $routes.organization(project.value.organization.slug),
-          disabled: false,
-        }
-      ]
-    : []
-).concat([
-  {
-    text: project.value.title,
-    href: $routes.project(project.value),
-    disabled: false
-  },
-  {
-    text: 'Users',
-    href: '',
-    disabled: true,
-  }
-]))
 
 const title = computed(() => project.value.organization ? `Users - ${project.value.title} - ${project.value.organization.name} | Dentest` : `Users - ${project.value.title} | Dentest`)
 

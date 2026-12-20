@@ -111,12 +111,36 @@ export interface ProjectDetailedOutput {
   id: string
   title: string
   slug: string
+  description: string
   visibility: 'public' | 'internal' | 'private'
   rootFolder: PathListItemOutput | null
   organization: OrganizationListItemOutput | null
   permissions: Array<'admin' | 'write' | 'pull' | 'read'>
   archived: boolean
   member: boolean
+}
+
+export interface DomainEntityOverviewOutput {
+  id: string
+  name: string
+  properties: number
+  fixtures: number
+}
+
+export interface FeatureOverviewOutput {
+  id: string
+  title: string
+  slug: string
+  status: 'draft' | 'ready_to_dev' | 'live'
+  folder: PathListItemOutput
+  scenarios: number
+  fixtures: number
+}
+
+export interface ProjectOverviewOutput {
+  entities: Array<DomainEntityOverviewOutput>
+  features: Array<FeatureOverviewOutput>
+  steps: number
 }
 
 export interface ProjectUserDetailedOutput {

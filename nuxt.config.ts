@@ -38,6 +38,16 @@ const devtoolsEnabled =
 
 const projectCompatibilityRoutes = [
   {
+    name: 'project-projectSlug',
+    path: '/project/:projectSlug',
+    file: '~/pages/organization/[organizationSlug]/project/[projectSlug]/index.vue',
+  },
+  {
+    name: 'project-projectSlug-settings',
+    path: '/project/:projectSlug/settings',
+    file: '~/pages/organization/[organizationSlug]/project/[projectSlug]/settings.vue',
+  },
+  {
     name: 'project-projectSlug-users',
     path: '/project/:projectSlug/users',
     file: '~/pages/organization/[organizationSlug]/project/[projectSlug]/users/index.vue',

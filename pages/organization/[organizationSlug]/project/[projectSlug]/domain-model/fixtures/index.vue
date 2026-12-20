@@ -1,5 +1,6 @@
 <template>
   <el-main class="Page DomainFixturesPage">
+    <ProjectNav :project="project" active="domain" />
     <Breadcrumb :items="breadcrumb" />
     <h1 class="DomainFixturesPage-title">Fixtures</h1>
     <p class="DomainFixturesPage-intro">

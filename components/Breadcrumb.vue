@@ -1,5 +1,5 @@
 <template>
-  <el-breadcrumb :separator-icon="ArrowRight">
+  <el-breadcrumb v-if="items.length > 1" :separator-icon="ArrowRight">
     <el-breadcrumb-item
       v-for="item in items"
       :key="`${item.text}-${item.href ?? 'no-href'}-${item.disabled ? 'disabled' : 'enabled'}`"

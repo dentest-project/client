@@ -1,7 +1,6 @@
 <template>
   <el-main class="Page">
-    <Breadcrumb :items="breadcrumb" />
-    <h1>Organization "{{ organization.name }}" users</h1>
+    <OrganizationNav :organization="organization" active="members" heading />
     <UsersTable
       :context="Context.Organization"
       :users="users"
@@ -21,12 +20,9 @@ import {
   isKetalJsonRpcError,
 } from '~/api/ketal'
 import type { OrganizationMemberOutput, UserListItemOutput } from '~/api/ketal'
-import {
-  type BreadcrumbItems,
-  Context,
-} from '~/types'
+import { Context } from '~/types'
 
-const { $ketal, $routes } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { params } = useRoute()
 
 const organization = ref(await $ketal.showOrganization({ organizationSlug: params.organizationSlug as string }))
@@ -138,21 +134,6 @@ const onUserUpdated = async (user: OrganizationMemberOutput) => {
 const reload = async () => {
   users.value = await loadUsers()
 }
-
-const breadcrumb = computed(
-  (): BreadcrumbItems => [
-    {
-      text: organization.value.name,
-      href: $routes.organization(organization.value.slug),
-      disabled: false,
-    },
-    {
-      text: 'Users',
-      href: '',
-      disabled: true,
-    },
-  ],
-)
 
 useHead({
   title: `Users - ${organization.value.name} | Dentest`,

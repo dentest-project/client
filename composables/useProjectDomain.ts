@@ -21,10 +21,6 @@ export const useProjectDomain = (
 
   const breadcrumb = computed((): BreadcrumbItems => {
     const trail = [
-      ...(project.value.organization
-        ? [{ text: project.value.organization.name, href: $routes.organization(project.value.organization.slug) }]
-        : []),
-      { text: project.value.title, href: $routes.project(project.value) },
       { text: 'Domain model', href: $routes.projectDomainModel(project.value) },
       ...steps()
     ]

@@ -35,7 +35,7 @@ const onSubmit = async () => {
   }
 
   try {
-    await $ketal.createFeature({
+    const feature = await $ketal.createFeature({
       folderId: props.folder.id,
       title: title.value,
     })
@@ -46,7 +46,7 @@ const onSubmit = async () => {
       type: 'success',
     })
 
-    emit('created')
+    emit('created', feature)
     emit('update:modelValue', false)
 
     title.value = ''

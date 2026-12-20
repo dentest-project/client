@@ -1,7 +1,8 @@
 <template>
   <el-main class="Page">
+    <OrganizationNav :organization="organization" active="settings" />
     <Breadcrumb :items="breadcrumb" />
-    <h1>Organization "{{ organization.name }}" issue trackers</h1>
+    <h1>Issue trackers</h1>
 
     <el-row :gutter="20">
       <el-col v-for="configuration in configurations" :key="configuration.issueTracker" :lg="8" :md="12" :sm="24" :xs="24">
@@ -49,8 +50,8 @@ await load()
 
 const breadcrumb = computed((): BreadcrumbItems => [
   {
-    text: organization.value.name,
-    href: $routes.organization(organization.value.slug),
+    text: 'Settings',
+    href: $routes.organizationSettings(organization.value.slug),
     disabled: false,
   },
   {

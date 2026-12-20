@@ -5,6 +5,7 @@ import type { ProjectDetailedOutput } from '../outputs'
 export interface CreateProjectParams {
   title: string
   visibility: 'public' | 'internal' | 'private'
+  description?: string
   organizationId?: string | null
 }
 

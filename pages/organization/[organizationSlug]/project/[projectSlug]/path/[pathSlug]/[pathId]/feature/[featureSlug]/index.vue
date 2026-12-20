@@ -2,6 +2,7 @@
   <el-container class="Feature">
     <el-main class="Feature-main">
       <div class="Feature-document">
+        <ProjectNav :project="project" active="features" />
         <Breadcrumb :items="breadcrumb" />
         <header class="Feature-header">
           <EditableTitle
@@ -490,18 +491,10 @@ const breadcrumb = computed((): BreadcrumbItems => {
     const isRootFolder = currentFolder.parent === null
 
     items.push({
-      text: isRootFolder ? project.value.title : currentFolder.name,
+      text: isRootFolder ? 'Features' : currentFolder.name,
       href: $routes.folder(project.value, currentFolder),
       disabled: false,
     })
-
-    if (isRootFolder && project.value.organization) {
-      items.push({
-        text: project.value.organization.name,
-        href: $routes.organization(project.value.organization.slug),
-        disabled: false,
-      })
-    }
 
     currentFolder = currentFolder.parent
   }

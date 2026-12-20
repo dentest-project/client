@@ -15,6 +15,15 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="Description (optional)">
+          <el-input
+            v-model="projectDescription"
+            type="textarea"
+            :autosize="{ minRows: 2, maxRows: 5 }"
+            maxlength="1024"
+            placeholder="What this project specifies, and for whom"
+          />
+        </el-form-item>
         <div class="DialogActions">
           <el-button @click="onDialogStatusChanged(false)">Cancel</el-button>
           <el-button type="primary" native-type="submit">Create project</el-button>
@@ -38,12 +47,13 @@ const props = withDefaults(
     modelValue: false,
   },
 )
-const { $ketal } = useNuxtApp()
+const { $ketal, $router, $routes } = useNuxtApp()
 
 const emit = defineEmits(['created', 'update:modelValue'])
 
 const projectName = ref('')
 const projectVisibility = ref(ProjectVisibility.Public)
+const projectDescription = ref('')
 
 const onSubmit = async () => {
   if (projectName.value.trim() === '') {
@@ -51,9 +61,10 @@ const onSubmit = async () => {
   }
 
   try {
-    await $ketal.createProject({
+    const project = await $ketal.createProject({
       title: projectName.value,
       visibility: projectVisibility.value,
+      description: projectDescription.value,
       organizationId: props.organization?.id ?? null,
     })
 
@@ -68,6 +79,9 @@ const onSubmit = async () => {
 
     projectName.value = ''
     projectVisibility.value = ProjectVisibility.Public
+    projectDescription.value = ''
+
+    await $router.push($routes.project(project))
   } catch (error) {
     if (isKetalJsonRpcError(error) && error.code === CreateProjectErrorCode.ProjectAlreadyExists) {
       ElNotification({

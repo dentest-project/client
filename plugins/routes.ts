@@ -38,6 +38,7 @@ export default defineNuxtPlugin(() => ({
           ? `${projectBase(project)}/path/${project.rootFolder.slug}/${project.rootFolder.id}`
           : projectBase(project)
       },
+      projectSettings: (project: ProjectRoute): string => `${projectBase(project)}/settings`,
       projectDomainEntity: (project: ProjectRoute, entityId: string): string => {
         return project.organization
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model/entities/${entityId}`
@@ -70,6 +71,7 @@ export default defineNuxtPlugin(() => ({
           ? `/organization/${project.organization.slug}/project/${project.slug}/domain-model`
           : `/project/${project.slug}/domain-model`
       },
+      organizationSettings: (organizationSlug: string) => `/organization/${organizationSlug}/settings`,
       organizationUsers: (organizationSlug: string) => `/organization/${organizationSlug}/users`,
       organizationIssueTrackers: (organization: { slug: string }) => `/organization/${organization.slug}/issue-trackers`,
       projectUsers: function (project: ProjectRoute): string {

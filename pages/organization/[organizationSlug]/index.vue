@@ -1,19 +1,19 @@
 <template>
   <el-main class="Page">
-    <h1 v-if="!isLoggedIn || !canChangeOrganization">{{ organizationName }}</h1>
-    <EditableTitle v-else v-model="organizationName" label="Organization name" @submit="onNameSubmitted" />
-    <ActionsBar>
-      <AddProjectButton v-if="canCreateProject" @click="createProjectDialog = true" />
-      <UsersLink v-if="canAdministrateOrganization" :to="`/organization/${organization.slug}/users`" />
-      <OrganizationIssueTrackersLink v-if="canAdministrateOrganization" :organization="organization" />
-      <LeaveButton v-if="isOrganizationUser" label="Leave organization" @left="onOrganizationLeft" />
-      <DeleteButton v-if="canAdministrateOrganization" label="Delete organization" @deleted="onOrganizationDeleted" />
+    <OrganizationNav :organization="organization" active="projects" heading />
+    <ActionsBar v-if="canCreateProject && projects.length > 0">
+      <AddProjectButton @click="createProjectDialog = true" />
     </ActionsBar>
     <ProjectsTable v-if="projects.length > 0" :projects="projects" />
+    <section v-else-if="canCreateProject" class="OrganizationStart">
+      <h2>Create your first project</h2>
+      <p>A project holds the domain and the features of one product.</p>
+      <AddProjectButton @click="createProjectDialog = true" />
+    </section>
     <EmptyState
-      v-else-if="isOrganizationUser"
+      v-else
       :icon="DataBoard"
-      description="This organization has no project yet. You can create one by clicking on the button above."
+      description="This organization has no project yet."
     />
   </el-main>
   <CreateProjectDialog v-model="createProjectDialog" :organization="organization" @created="onProjectCreated" />
@@ -21,20 +21,15 @@
 
 <script setup async lang="ts">
 import { DataBoard } from '@element-plus/icons-vue'
-import { ElNotification } from 'element-plus'
-import { RenameOrganizationErrorCode, isKetalJsonRpcError } from '~/api/ketal'
-import { isAuthenticated } from '~/helpers/auth'
 
 definePageMeta({
   auth: false
 })
 
-const { $ketal, $router, $routes } = useNuxtApp()
+const { $ketal } = useNuxtApp()
 const { params } = useRoute()
-const { status, data } = useAuth()
 
 const organization = await $ketal.showOrganization({ organizationSlug: params.organizationSlug as string })
-const organizationName = ref(organization.name)
 const createProjectDialog = ref(false)
 
 const loadProjects = () => $ketal.listOrganizationProjects({ organizationId: organization.id })
@@ -49,94 +44,29 @@ const onProjectCreated = () => {
   reloadProjects()
 }
 
-const onNameSubmitted = async () => {
-  try {
-    if (organizationName.value === organization.name) {
-      return
-    }
-
-    const newOrganization = await $ketal.renameOrganization({
-      organizationId: organization.id,
-      name: organizationName.value,
-    })
-
-    ElNotification({
-      title: 'Organization name updated',
-      message: 'The organization name has been successfully updated',
-      type: 'success',
-    })
-
-    $router.push($routes.organization(newOrganization.slug))
-  } catch (error) {
-    if (isKetalJsonRpcError(error) && error.code === RenameOrganizationErrorCode.OrganizationAlreadyExists) {
-      ElNotification({
-        title: 'Already taken',
-        message: 'The organization name already exists',
-        type: 'error',
-      })
-    } else {
-      ElNotification({
-        title: 'An error occurred',
-        message: 'An error occurred while updating the organization name',
-        type: 'error',
-      })
-    }
-  }
-}
-
-const onOrganizationLeft = async () => {
-  try {
-    await $ketal.leaveOrganization({ organizationId: organization.id })
-
-    ElNotification({
-      title: 'Organization left',
-      message: 'The organization has been successfully left',
-      type: 'success',
-    })
-
-    $router.push($routes.home())
-  } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while leaving the organization',
-      type: 'error',
-    })
-  }
-}
-
-const onOrganizationDeleted = async () => {
-  try {
-    await $ketal.deleteOrganization({ organizationId: organization.id })
-
-    ElNotification({
-      title: 'Organization deleted',
-      message: 'The organization has been successfully deleted',
-      type: 'success',
-    })
-
-    $router.push($routes.home())
-  } catch (error) {
-    ElNotification({
-      title: 'An error occurred',
-      message: 'An error occurred while deleting the organization',
-      type: 'error',
-    })
-  }
-}
-
 const reloadProjects = async () => {
   projects.value = await loadProjects()
 }
-
-const canAdministrateOrganization = computed(() => organization.permissions.includes('admin'))
-
-const canChangeOrganization = computed(() => canAdministrateOrganization.value && !organization.archived)
 
 const canCreateProject = computed(() => !organization.archived && organization.permissions.some(
   (p) => p === 'admin' || p === 'project_create'
 ))
 
-const isOrganizationUser = computed(() => organization.permissions.length > 0)
-
-const isLoggedIn = computed(() => isAuthenticated(status.value, data.value))
 </script>
+
+<style scoped>
+.OrganizationStart {
+  max-width: 40rem;
+}
+
+.OrganizationStart h2 {
+  font-size: 1.125rem;
+  padding: 0;
+}
+
+.OrganizationStart p {
+  color: var(--el-text-color-regular);
+  line-height: 1.55;
+  margin: 0.25rem 0 0.75rem;
+}
+</style>

@@ -62,6 +62,8 @@ import { showFeatureHistory } from './endpoints/showFeatureHistory'
 import { type FollowFeatureHandlers, followFeature } from './followFeature'
 import { renameFeature } from './endpoints/renameFeature'
 import { describeFeature } from './endpoints/describeFeature'
+import { describeProject } from './endpoints/describeProject'
+import { showProjectOverview } from './endpoints/showProjectOverview'
 import { tagFeature } from './endpoints/tagFeature'
 import { untagFeature } from './endpoints/untagFeature'
 import { linkIssue } from './endpoints/linkIssue'
@@ -161,6 +163,8 @@ import type {
   ShowFeatureHistoryParams,
   RenameFeatureParams,
   DescribeFeatureParams,
+  DescribeProjectParams,
+  ShowProjectOverviewParams,
   TagFeatureParams,
   UntagFeatureParams,
   LinkIssueParams,
@@ -470,6 +474,10 @@ export const createKetalApi = (getAuthorization: () => string | null) => {
       renameOrganization(params, getAuthenticationOptions()),
     renameProject: (params: RenameProjectParams) =>
       renameProject(params, getAuthenticationOptions()),
+    describeProject: (params: DescribeProjectParams) =>
+      describeProject(params, getAuthenticationOptions()),
+    showProjectOverview: (params: ShowProjectOverviewParams) =>
+      showProjectOverview(params, getOptionalAuthenticationOptions()),
     requestPasswordReset,
     resetPassword,
     revealMyPullToken: (params: RevealMyPullTokenParams) =>
